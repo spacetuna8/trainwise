@@ -1,7 +1,7 @@
 # Claude Code subagents for the fitness coach app
 
 ## Install
-They already live here in `trainwise/.claude/agents/`, so Claude Code picks them up when you open this repo (run `/agents` to see them). This repo is now the source of truth; the copies in the project's shared files folder are the older v1.
+They live in `trainwise/.claude/agents/` (this README sits one level up so Claude Code does not read it as an agent), so Claude Code picks them up when you open this repo (run `/agents` to see them). This repo is now the source of truth; the copies in the project's shared files folder are the older v1.
 
 ## What changed in v2 (tooling rework)
 - No agent has a fixed `tools:` list any more, so each one inherits the session's MCP connectors (PubMed, OpenAlex, SciSpace, Context7, Google Sheets and so on). In v1 the explicit lists blocked every connector.

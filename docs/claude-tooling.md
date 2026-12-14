@@ -1,4 +1,6 @@
-# TrainWise: project rules for Claude
+# TrainWise: Claude tooling and evidence rules
+
+Imported from `CLAUDE.md` with the line `@docs/claude-tooling.md`, so every session and subagent sees it.
 
 TrainWise is Noah's personal fitness coach app: workouts with RPE, nutrition from food photos, recipes, supplements, bloodwork, sleep and progress tracking. Built from the ground up in this repo.
 
@@ -8,7 +10,6 @@ TrainWise is Noah's personal fitness coach app: workouts with RPE, nutrition fro
 - Health data is private: no health values in logs, analytics, errors or notifications. Photos and lab files in private storage with signed URLs.
 - Health, supplement and nutrition content is evidence-based, carries an A-D evidence grade and a PMID or DOI (see `docs/coach/evidence/register.md`), and says it is not medical advice.
 - Coaching math lives in one pure, unit-tested formulas module. The LLM reads photos and writes explanations; code decides numbers.
-- Never put an API key in client code. AI calls go through a server function.
 
 ## Noah's context
 29, Switzerland, recomp goal to 75 kg. School Monday and Wednesday evenings, so no training those days. New to Claude Code: explain steps plainly and keep a visible to-do list.
