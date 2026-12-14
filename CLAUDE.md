@@ -25,6 +25,8 @@ Personal fitness coach app: an installable web app (PWA) built with Vite, React 
 
 ## How we work
 
+- Tooling guide (which connector or skill to use for what, evidence rules for health claims): @docs/claude-tooling.md
+
 - Phase 1 is built step by step, one pull request per step: 1 skeleton, 2 Supabase, 3 profile and onboarding, 4 targets, 5 exercises and programs, 6 RPE workout logger, 7 body measurements and daily check-in, 8 dashboard.
 - Keep each PR small, with tests for any new logic, and CI green before merge.
 - Mobile first: design for a phone held in one hand at the gym, with large tap targets and weak signal.
