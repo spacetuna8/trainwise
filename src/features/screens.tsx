@@ -30,7 +30,3 @@ export const Train = () => (
 export const Body = () => (
   <Placeholder title="Body" sub="Measurements and trends" cards={[['Weight trend', 'Comes in step 7.']]} />
 )
-export const Me = () => (
-  <Placeholder title="Me" sub="Profile and goals" cards={[['Profile', 'Onboarding comes in step 3.']]} />
-)
-

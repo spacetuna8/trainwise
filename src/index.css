@@ -61,3 +61,26 @@ button { font: inherit; color: inherit; }
 .tabbar button[aria-current='page'] { color: var(--accent); }
 .tabbar .dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; opacity: 0; }
 .tabbar button[aria-current='page'] .dot { opacity: 1; }
+
+/* Forms and auth */
+.auth { padding-bottom: 40px; }
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form label { font-size: 13px; color: var(--ink-2); }
+.form input {
+  font: inherit; font-size: 17px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  padding: 14px; outline: none;
+}
+.form input:focus { border-color: var(--accent); }
+button.primary {
+  background: var(--accent); color: #1a120d; border: 0; border-radius: var(--r-pill);
+  padding: 14px 18px; font-weight: 700; min-height: 48px; cursor: pointer;
+}
+button.primary:disabled { opacity: 0.6; }
+button.link { background: none; border: 0; color: var(--ink-2); text-decoration: underline; padding: 8px; cursor: pointer; }
+button.secondary {
+  background: none; color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-pill);
+  padding: 12px 18px; min-height: 48px; cursor: pointer;
+}
+.error { color: var(--danger); margin: 8px 4px; }
+code { font-size: 0.9em; color: var(--ink-2); }

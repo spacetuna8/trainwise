@@ -6,6 +6,7 @@ Personal fitness coach: workouts with RPE, body measurements, nutrition and reco
 
 ```bash
 npm install
+cp .env.example .env.local   # then paste the Supabase publishable key
 npm run dev
 ```
 
