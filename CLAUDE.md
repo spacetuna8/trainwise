@@ -1,0 +1,32 @@
+# Trainwise
+
+Personal fitness coach app: an installable web app (PWA) built with Vite, React 19 and TypeScript. Supabase (auth, Postgres, storage, edge functions) arrives in step 2.
+
+## Hard rules
+
+- Build only in this repository. `spacetuna8/GymTracker` is a read-only reference for learning how the old app works: never edit it, open PRs on it, or copy its code. Merging the two is a later decision.
+- AI API keys never reach the browser. AI calls go through server-side code (Supabase edge functions).
+- All data is stored in metric units and UTC timestamps; convert only for display (`src/lib/units.ts`).
+- Bloodwork and supplement features explain and track; they never diagnose or prescribe.
+
+## Layout
+
+- `src/App.tsx`: app shell and tab bar.
+- `src/features/`: one folder or file per feature area (screens, tabs).
+- `src/lib/`: pure logic (formulas, units). Every function here has unit tests next to it (`*.test.ts`).
+- `src/index.css`: design tokens (CSS variables) and base styles. Use the variables, not raw colours.
+
+## Commands
+
+- `npm run dev`: local dev server
+- `npm test`: unit and component tests (Vitest + Testing Library)
+- `npm run lint`: oxlint
+- `npm run build`: type check and production build (includes the service worker)
+
+## How we work
+
+- Tooling guide (which connector or skill to use for what, evidence rules for health claims): @docs/claude-tooling.md
+
+- Phase 1 is built step by step, one pull request per step: 1 skeleton, 2 Supabase, 3 profile and onboarding, 4 targets, 5 exercises and programs, 6 RPE workout logger, 7 body measurements and daily check-in, 8 dashboard.
+- Keep each PR small, with tests for any new logic, and CI green before merge.
+- Mobile first: design for a phone held in one hand at the gym, with large tap targets and weak signal.
