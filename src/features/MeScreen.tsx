@@ -1,12 +1,15 @@
 import { ACTIVITY_OPTIONS, ageOn, EXPERIENCE_OPTIONS, GOAL_OPTIONS, WEEKDAYS } from '../lib/profile'
 import { useAuth } from './auth/context'
 import { useProfile } from './profile/context'
+import { breakdownFor } from './targets/breakdown'
+import { HowCalculated } from './targets/HowCalculated'
 
 const label = <T extends string>(opts: [T, string, string][], v: T | null) => opts.find(([k]) => k === v)?.[1] ?? '–'
 
 export function MeScreen() {
   const { session, signOut } = useAuth()
   const { profile: p, latestWeightKg, setEditing } = useProfile()
+  const b = breakdownFor(p, latestWeightKg)
   const days = WEEKDAYS.filter(([n]) => p?.training_weekdays.includes(n)).map(([, l]) => l)
 
   return (
@@ -40,6 +43,8 @@ export function MeScreen() {
           </dl>
         </section>
       )}
+
+      {b && <HowCalculated b={b} />}
 
       <div className="form">
         <button className="secondary" type="button" onClick={() => setEditing(true)}>

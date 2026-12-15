@@ -29,7 +29,7 @@ export function ProfileGate({ client, userId, children }: { client: SupabaseClie
 
   const save = useCallback(
     async (input: OnboardingInput) => {
-      await saveOnboarding(client, userId, input, data?.latestWeightKg ?? null)
+      await saveOnboarding(client, userId, input, data?.latestWeightKg ?? null, data?.targets ?? null)
       await reload()
       setEditing(false)
     },

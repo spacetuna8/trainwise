@@ -117,6 +117,10 @@ describe('App', () => {
     expect(tables.profiles[0]).toMatchObject({ sex: 'male', height_cm: 180, goal: 'cut', training_weekdays: [2, 4], allergies: ['peanuts'] })
     expect(tables.profiles[0].onboarded_at).toBeTruthy()
     expect(tables.body_measurements).toEqual([expect.objectContaining({ user_id: 'u1', weight_kg: 78.4 })])
+    expect(tables.targets).toHaveLength(1)
+    expect(tables.targets[0]).toMatchObject({ user_id: 'u1', source: 'auto', sessions_per_week: 2 })
+    const kcal = tables.targets[0].calories as number
+    expect(screen.getByLabelText('Daily targets')).toHaveTextContent(`${kcal.toLocaleString('en')} kcal`)
   })
 
   it('edits the profile without adding a duplicate weigh-in', async () => {
@@ -128,5 +132,12 @@ describe('App', () => {
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: /Next|Finish/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Noah' })).toBeInTheDocument()
     expect(tables.body_measurements).toHaveLength(1)
+    // Targets did not exist yet, so one version is created; saving again unchanged adds nothing.
+    expect(tables.targets).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: /Next|Finish/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Noah' })).toBeInTheDocument()
+    expect(tables.targets).toHaveLength(1)
+    expect(screen.getByText('How your targets are worked out')).toBeInTheDocument()
   })
 })

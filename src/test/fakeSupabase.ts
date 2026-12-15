@@ -10,7 +10,7 @@ type Row = Record<string, unknown>
  */
 export function fakeSupabase(initial: Session | null = null, opts: { confirmEmail?: boolean; tables?: Record<string, Row[]> } = {}) {
   let session = initial
-  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], ...structuredClone(opts.tables ?? {}) }
+  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], ...structuredClone(opts.tables ?? {}) }
   const listeners = new Set<(e: string, s: Session | null) => void>()
   const emit = (e: string) => listeners.forEach((l) => l(e, session))
   const login = (email: string) => {
@@ -79,7 +79,8 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
   update(patch: Row) { this.op = 'update'; this.patch = patch; return this }
   insert(row: Row) {
     this.op = 'insert'
-    this.tables[this.table].push({ id: crypto.randomUUID(), measured_at: new Date().toISOString(), ...row })
+    const now = new Date().toISOString()
+    this.tables[this.table].push({ id: crypto.randomUUID(), measured_at: now, effective_from: now, ...row })
     return this
   }
 

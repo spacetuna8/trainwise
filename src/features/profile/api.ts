@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { toProfileUpdate, type OnboardingInput, type Profile } from '../../lib/profile'
+import { computeTargets, pickTargets, targetsChanged, type Targets } from '../../lib/targets'
 
-export type ProfileData = { profile: Profile | null; latestWeightKg: number | null }
+export type ProfileData = { profile: Profile | null; latestWeightKg: number | null; targets: Targets | null }
 
 export async function loadProfile(client: SupabaseClient, userId: string): Promise<ProfileData> {
-  const [p, w] = await Promise.all([
+  const [p, w, t] = await Promise.all([
     client.from('profiles').select('*').eq('id', userId).maybeSingle(),
     client
       .from('body_measurements')
@@ -13,11 +14,17 @@ export async function loadProfile(client: SupabaseClient, userId: string): Promi
       .order('measured_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    client
+      .from('targets')
+      .select('calories, protein_g, carbs_g, fat_g, fibre_g, water_ml, sleep_h, sessions_per_week')
+      .order('effective_from', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ])
-  if (p.error) throw new Error(p.error.message)
-  if (w.error) throw new Error(w.error.message)
+  for (const r of [p, w, t]) if (r.error) throw new Error(r.error.message)
   const weight = w.data?.weight_kg
-  return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight) }
+  const targets = t.data ? (Object.fromEntries(Object.entries(t.data).map(([k, v]) => [k, Number(v)])) as Targets) : null
+  return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight), targets }
 }
 
 /**
@@ -29,6 +36,7 @@ export async function saveOnboarding(
   userId: string,
   input: OnboardingInput,
   previousWeightKg: number | null,
+  previousTargets: Targets | null = null,
 ): Promise<void> {
   const { profile, weightKg } = toProfileUpdate(input)
   const up = await client.from('profiles').update(profile).eq('id', userId)
@@ -36,5 +44,22 @@ export async function saveOnboarding(
   if (previousWeightKg !== weightKg) {
     const ins = await client.from('body_measurements').insert({ user_id: userId, weight_kg: weightKg })
     if (ins.error) throw new Error(ins.error.message)
+  }
+
+  // Recalculate targets; store a new version only when something changed.
+  const breakdown = computeTargets({
+    sex: profile.sex,
+    birthDate: profile.birth_date,
+    heightCm: profile.height_cm,
+    weightKg,
+    activity: profile.activity_level,
+    goal: profile.goal,
+    trainingDaysPerWeek: profile.training_weekdays.length,
+    sessionMinutes: profile.session_minutes,
+  })
+  const next = pickTargets(breakdown)
+  if (targetsChanged(previousTargets, next)) {
+    const tr = await client.from('targets').insert({ user_id: userId, ...next, source: 'auto', reason: breakdown.reason })
+    if (tr.error) throw new Error(tr.error.message)
   }
 }
