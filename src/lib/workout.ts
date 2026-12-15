@@ -189,12 +189,20 @@ export function summarize(d: Draft): { sets: number; volume_kg: number; pbs: num
   return { sets, volume_kg: Math.round(volume), pbs, exercises: done.size }
 }
 
-/** Which day of a rotation comes next, from the most recent session logged in this program. */
+/**
+ * Which day of a rotation comes next: the day after the one in the most recent session of this program. Matched by
+ * day id when given (so reordering days keeps the rotation right), else by position.
+ */
 export function nextDayIndex(
   dayCount: number,
   programId: string,
-  recent: { program_id: string | null; day_position: number | null }[],
+  recent: { program_id: string | null; day_position: number | null; program_day_id?: string | null }[],
+  dayIds?: string[],
 ): number {
+  if (dayIds) {
+    const hit = recent.find((s) => s.program_id === programId && s.program_day_id != null && dayIds.includes(s.program_day_id))
+    if (hit) return nextRotationIndex(dayCount, dayIds.indexOf(hit.program_day_id!))
+  }
   const last = recent.find((s) => s.program_id === programId && s.day_position != null)
   return nextRotationIndex(dayCount, last?.day_position ?? null)
 }

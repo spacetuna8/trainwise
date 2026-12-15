@@ -4,6 +4,7 @@ import { toSetRows, type Draft, type HistorySet } from '../../lib/workout'
 export type RecentSession = {
   id: string
   program_id: string | null
+  program_day_id: string | null
   day_name: string
   day_position: number | null
   started_at: string
@@ -18,11 +19,40 @@ const fail = (r: { error: { message: string } | null }) => {
 export async function loadRecentSessions(client: SupabaseClient, limit = 10): Promise<RecentSession[]> {
   const r = await client
     .from('workout_sessions')
-    .select('id, program_id, day_name, day_position, started_at, ended_at')
+    .select('id, program_id, program_day_id, day_name, day_position, started_at, ended_at')
     .order('started_at', { ascending: false })
     .limit(limit)
   fail(r)
   return (r.data ?? []) as RecentSession[]
+}
+
+/** Everything the Today and Routines screens show besides the program. */
+export type TrainingData = {
+  /** Start times of sessions in the last year, newest first (for the week goal, streak and calendar). */
+  sessionStarts: string[]
+  /** Working and warm-up sets of the last 7 days (for sets per muscle). */
+  weekSets: { exercise_slug: string; is_warmup: boolean }[]
+  /** Past sets of the program's exercises (for next weights). */
+  history: HistorySet[]
+  /** Last weigh-ins, oldest first. */
+  weights: { weight_kg: number; measured_at: string }[]
+}
+
+export async function loadTraining(client: SupabaseClient, slugs: string[], now = new Date()): Promise<TrainingData> {
+  const ago = (days: number) => new Date(now.getTime() - days * 86400000).toISOString()
+  const [s, w, b, history] = await Promise.all([
+    client.from('workout_sessions').select('started_at').gte('started_at', ago(400)).order('started_at', { ascending: false }).limit(500),
+    client.from('set_logs').select('exercise_slug, is_warmup').gte('logged_at', ago(7)).limit(2000),
+    client.from('body_measurements').select('weight_kg, measured_at').not('weight_kg', 'is', null).order('measured_at', { ascending: false }).limit(12),
+    loadHistory(client, slugs),
+  ])
+  for (const r of [s, w, b]) fail(r)
+  return {
+    sessionStarts: ((s.data ?? []) as { started_at: string }[]).map((x) => x.started_at),
+    weekSets: (w.data ?? []) as TrainingData['weekSets'],
+    history,
+    weights: ((b.data ?? []) as { weight_kg: unknown; measured_at: string }[]).map((x) => ({ weight_kg: Number(x.weight_kg), measured_at: x.measured_at })).reverse(),
+  }
 }
 
 /** Past working sets for the given exercises, newest first (enough for suggestions and stall checks). */

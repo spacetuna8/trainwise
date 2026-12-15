@@ -80,6 +80,7 @@ class Query implements PromiseLike<Result> {
   select() { return this }
   eq(col: string, v: unknown) { this.filters.push((r) => r[col] === v); return this }
   in(col: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[col])); return this }
+  gte(col: string, v: unknown) { this.filters.push((r) => String(r[col]) >= String(v)); return this }
   not(col: string, _op: string, v: unknown) { this.filters.push((r) => r[col] !== v && r[col] !== undefined); return this }
   order(col: string, o?: { ascending?: boolean }) { this.sort = { col, asc: o?.ascending ?? true }; return this }
   limit(n: number) { this.max = n; return this }

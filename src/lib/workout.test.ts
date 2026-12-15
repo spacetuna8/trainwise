@@ -109,4 +109,12 @@ describe('nextDayIndex', () => {
     expect(nextDayIndex(4, 'p1', [{ program_id: 'p1', day_position: 3 }])).toBe(0)
     expect(nextDayIndex(4, 'p1', [{ program_id: 'old', day_position: 2 }])).toBe(0)
   })
+
+  it('follows the day id, so reordering days keeps the rotation', () => {
+    // Pull (d2) was done last and has since moved to the top: the day after it comes next.
+    const recent = [{ program_id: 'p1', day_position: 1, program_day_id: 'd2' }]
+    expect(nextDayIndex(3, 'p1', recent, ['d2', 'd1', 'd3'])).toBe(1)
+    // A deleted day falls back to position.
+    expect(nextDayIndex(3, 'p1', [{ program_id: 'p1', day_position: 0, program_day_id: 'gone' }], ['d1', 'd2', 'd3'])).toBe(1)
+  })
 })

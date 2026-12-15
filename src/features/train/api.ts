@@ -89,3 +89,19 @@ export function toPlannedDay(day: ProgramDay): PlannedDay {
     exercises: day.exercises.map(({ exercise_slug, sets, rep_min, rep_max, target_rpe, rest_s }) => ({ exercise_slug, sets, rep_min, rep_max, target_rpe, rest_s })),
   }
 }
+
+/**
+ * Swaps a day with the one above it, so the rotation runs in the new order. Positions are unique per program, so
+ * the first day is parked on a free position while the other moves.
+ */
+export async function moveDayUp(client: SupabaseClient, program: ActiveProgram, index: number): Promise<void> {
+  const a = program.days[index]
+  const b = program.days[index - 1]
+  if (!a || !b) return
+  const used = new Set(program.days.map((d) => d.position))
+  const free = Array.from({ length: 14 }, (_, i) => i).find((p) => !used.has(p))
+  if (free == null) throw new Error('Too many days to reorder')
+  fail(await client.from('program_days').update({ position: free }).eq('id', a.id))
+  fail(await client.from('program_days').update({ position: a.position }).eq('id', b.id))
+  fail(await client.from('program_days').update({ position: b.position }).eq('id', a.id))
+}

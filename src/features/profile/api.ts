@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { toProfileUpdate, type OnboardingInput, type Profile } from '../../lib/profile'
 import { computeTargets, pickTargets, targetsChanged, type Targets } from '../../lib/targets'
 import { loadActiveProgram, type ActiveProgram } from '../train/api'
-import { loadRecentSessions, type RecentSession } from '../train/workoutApi'
+import { loadRecentSessions, loadTraining, type RecentSession, type TrainingData } from '../train/workoutApi'
 
 export type ProfileData = {
   profile: Profile | null
@@ -11,6 +11,7 @@ export type ProfileData = {
   program: ActiveProgram | null
   /** Newest first. */
   recentSessions: RecentSession[]
+  training: TrainingData
 }
 
 export async function loadProfile(client: SupabaseClient, userId: string): Promise<ProfileData> {
@@ -35,7 +36,9 @@ export async function loadProfile(client: SupabaseClient, userId: string): Promi
   for (const r of [p, w, t]) if (r.error) throw new Error(r.error.message)
   const weight = w.data?.weight_kg
   const targets = t.data ? (Object.fromEntries(Object.entries(t.data).map(([k, v]) => [k, Number(v)])) as Targets) : null
-  return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight), targets, program, recentSessions }
+  const slugs = [...new Set(program?.days.flatMap((d) => d.exercises.map((e) => e.exercise_slug)) ?? [])]
+  const training = await loadTraining(client, slugs)
+  return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight), targets, program, recentSessions, training }
 }
 
 /**
@@ -73,4 +76,10 @@ export async function saveOnboarding(
     const tr = await client.from('targets').insert({ user_id: userId, ...next, source: 'auto', reason: breakdown.reason })
     if (tr.error) throw new Error(tr.error.message)
   }
+}
+
+/** A weigh-in from the Today screen. */
+export async function logWeight(client: SupabaseClient, userId: string, kg: number): Promise<void> {
+  const r = await client.from('body_measurements').insert({ user_id: userId, weight_kg: kg })
+  if (r.error) throw new Error(r.error.message)
 }

@@ -144,9 +144,9 @@ describe('App', () => {
   it('defaults to the current routine, starts it, and can switch program', async () => {
     const { client, tables } = fakeSupabase(signedIn, { tables: onboarded })
     render(<App client={client} />)
-    expect(await screen.findByText('Open Train to start your program.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No routines yet' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Train' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Routines' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Pick your program' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /My current routine/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: 'Day 1 Push' })).toHaveTextContent('Incline Bench Press')
@@ -158,7 +158,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /My current routine/ }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Start this program' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Routines' })).toBeInTheDocument()
     expect(tables.programs).toHaveLength(1)
     expect(tables.programs[0]).toMatchObject({ template_key: 'ppl-shoulder-abs', schedule: 'rotation', active: true })
     expect(tables.program_days.map((d) => d.name)).toEqual(['Push', 'Pull', 'Shoulders & Abs', 'Legs'])
@@ -168,12 +168,12 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change program' }))
     fireEvent.click(screen.getByRole('button', { name: /Upper \/ Lower 4/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Switch to this program' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Routines' })).toBeInTheDocument()
     expect(tables.programs).toHaveLength(2)
     expect(tables.programs.filter((p) => p.active)).toEqual([expect.objectContaining({ template_key: 'upper-lower-4' })])
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
-    expect(screen.getByRole('region', { name: "Today's workout" })).toHaveTextContent(/Upper|Lower|Rest day/)
+    expect(screen.getByRole('region', { name: 'Next workout' })).toHaveTextContent(/Upper|Lower/)
   })
 
   const ex = (id: string, day: string, position: number, slug: string) => ({
@@ -198,9 +198,10 @@ describe('App', () => {
   it('logs a workout with RPE, suggests the next weight and advances the rotation', async () => {
     const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
     render(<App client={client} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Train' }))
-    const pull = screen.getByRole('region', { name: 'Day 2 Pull' })
-    expect(within(screen.getByRole('region', { name: 'Recent workouts' })).getByText('Push')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Routines' }))
+    const pull = screen.getByRole('region', { name: 'Pull' })
+    expect(pull).toHaveTextContent('NEXT')
+    expect(screen.getByRole('region', { name: 'Push' })).toHaveTextContent('LAST')
     fireEvent.click(within(pull).getByRole('button', { name: 'Start Pull' }))
 
     const card = await screen.findByRole('region', { name: 'Lat Pulldown' })
@@ -228,16 +229,46 @@ describe('App', () => {
     expect(localStorage.length).toBe(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Train' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Routines' }))
     // Pull done, so the rotation wraps back to Push.
-    expect(screen.getByRole('region', { name: 'Day 1 Push' })).toHaveClass('today')
+    expect(screen.getByRole('region', { name: 'Push' })).toHaveTextContent('NEXT')
+  })
+
+  it('shows Today like GymTracker: next session with weights, week, bodyweight log, sets per muscle', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
+    render(<App client={client} />)
+    const hero = await screen.findByRole('region', { name: 'Next workout' })
+    expect(hero).toHaveTextContent('Pull')
+    expect(hero).toHaveTextContent('Lat Pulldown2×8–1252.5') // goes up from 50 kg
+    expect(within(hero).getByRole('button', { name: 'Start Push' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'This week' })).toHaveTextContent(/THIS WEEK · \d OF 3/)
+    expect(screen.getByRole('region', { name: 'Sets per muscle' })).toHaveTextContent('Chest')
+
+    fireEvent.change(screen.getByLabelText('Bodyweight in kg'), { target: { value: '12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log bodyweight' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('between 30 and 300')
+    fireEvent.change(screen.getByLabelText('Bodyweight in kg'), { target: { value: '77,4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log bodyweight' }))
+    await screen.findByText('77.4')
+    expect(tables.body_measurements.at(-1)).toMatchObject({ user_id: 'u1', weight_kg: 77.4 })
+  })
+
+  it('reorders routines and keeps the rotation on the right day', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
+    render(<App client={client} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Routines' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Pull up' }))
+    await screen.findByRole('button', { name: 'Move Push up' })
+    expect(Object.fromEntries(tables.program_days.map((d) => [d.name, d.position]))).toEqual({ Push: 1, Pull: 0 })
+    // Push was done last, so Pull (now first) is still next.
+    expect(screen.getByRole('region', { name: 'Pull' })).toHaveTextContent('NEXT')
   })
 
   it('keeps the workout on the phone when offline and saves it once, when back online', async () => {
     const { client, tables, offline } = fakeSupabase(signedIn, { tables: withProgram })
     const first = render(<App client={client} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Train' }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Day 1 Push' })).getByRole('button', { name: 'Start Push' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Routines' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Push' })).getByRole('button', { name: 'Start Push' }))
     const card = await screen.findByRole('region', { name: 'Bench Press' })
     fireEvent.change(within(card).getByLabelText('Bench Press set 1 weight in kg'), { target: { value: '60' } })
     fireEvent.click(within(card).getByRole('button', { name: 'Bench Press set 1 done' }))
