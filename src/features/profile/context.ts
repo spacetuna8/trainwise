@@ -6,6 +6,7 @@ import type { PlannedProgram } from '../../lib/programs'
 export type ProfileState = ProfileData & {
   save: (input: OnboardingInput) => Promise<void>
   startProgram: (plan: PlannedProgram) => Promise<void>
+  reload: () => Promise<void>
   editing: boolean
   setEditing: (v: boolean) => void
 }

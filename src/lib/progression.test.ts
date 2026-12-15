@@ -79,3 +79,12 @@ describe('nextRotationIndex', () => {
     expect(nextRotationIndex(4, 3)).toBe(0)
   })
 })
+
+describe('body-weight exercises', () => {
+  it('progresses reps, never adds weight, and never flags a stall', () => {
+    const s = suggestNext({ last: [{ weight_kg: 0, reps: 12, rpe: 8 }, { weight_kg: 0, reps: 12, rpe: 8 }], rep_min: 8, rep_max: 12, target_rpe: 8, lower: false })
+    expect(s).toMatchObject({ weight_kg: 0, action: 'repeat' })
+    expect(suggestNext({ last: [{ weight_kg: 0, reps: 9, rpe: 9 }], rep_min: 8, rep_max: 12, target_rpe: 8, lower: false })).toMatchObject({ weight_kg: 0, reps: 10 })
+    expect(isStalled([0, 0, 0, 0, 0])).toBe(false)
+  })
+})

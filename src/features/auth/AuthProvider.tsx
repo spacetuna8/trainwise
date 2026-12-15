@@ -1,3 +1,4 @@
+import { clearAllDrafts } from '../train/draftStore'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AuthContext, type AuthState } from './context'
@@ -46,6 +47,7 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
       },
       signOut: async () => {
         await client.auth.signOut()
+        clearAllDrafts()
       },
     }),
     [client, session, loading],

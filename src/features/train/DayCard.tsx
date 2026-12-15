@@ -8,7 +8,7 @@ export type DayLike = {
   exercises: { exercise_slug: string; sets: number; rep_min: number; rep_max: number; target_rpe: number }[]
 }
 
-export function DayCard({ day, index, highlight }: { day: DayLike; index: number; highlight?: boolean }) {
+export function DayCard({ day, index, highlight, onStart, startLabel = 'Start workout', busy }: { day: DayLike; index: number; highlight?: boolean; onStart?: () => void; startLabel?: string; busy?: boolean }) {
   const when = day.weekday == null ? `Day ${index + 1}` : weekdayName(day.weekday)
   return (
     <section className={`card day${highlight ? ' today' : ''}`} aria-label={`${when} ${day.name}`}>
@@ -26,6 +26,11 @@ export function DayCard({ day, index, highlight }: { day: DayLike; index: number
           </li>
         ))}
       </ol>
+      {onStart && (
+        <button type="button" className={highlight ? 'primary start' : 'secondary start'} onClick={onStart} disabled={busy}>
+          {startLabel}
+        </button>
+      )}
     </section>
   )
 }

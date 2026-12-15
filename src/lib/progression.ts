@@ -52,6 +52,13 @@ export function suggestNext(i: SuggestInput): Suggestion | null {
   const allTop = work.every((s) => s.reps >= i.rep_max)
   const allBelow = work.every((s) => s.reps < i.rep_min)
 
+  // Body weight only (0 kg): progress with reps, never by adding a token 2.5 kg.
+  if (top === 0) {
+    if (allTop) return { weight_kg: 0, reps: i.rep_max, action: 'repeat', reason: `All sets hit ${i.rep_max} reps: add reps, slow the tempo or pick a harder variation.` }
+    const reps = Math.min(i.rep_max, minReps + 1)
+    return { weight_kg: 0, reps, action: 'repeat', reason: `Body weight: aim for ${reps} reps.` }
+  }
+
   if (allTop && (avgRpe == null || avgRpe <= i.target_rpe + 0.5)) {
     const pct = i.lower ? 0.05 : 0.025
     const next = Math.max(top + step, roundToStep(top * (1 + pct), step))
@@ -71,6 +78,7 @@ export function suggestNext(i: SuggestInput): Suggestion | null {
 /** Best e1RM per session (oldest first) → true when the last 3 sessions set no new best. */
 export function isStalled(sessionBests: number[], window = 3): boolean {
   if (sessionBests.length < window + 1) return false
+  if (sessionBests.some((b) => b <= 0)) return false // body-weight lifts: no load to compare
   const before = Math.max(...sessionBests.slice(0, -window))
   const recent = Math.max(...sessionBests.slice(-window))
   return recent <= before

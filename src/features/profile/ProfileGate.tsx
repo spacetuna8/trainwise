@@ -47,8 +47,8 @@ export function ProfileGate({ client, userId, children }: { client: SupabaseClie
   )
 
   const value = useMemo<ProfileState | null>(
-    () => (data ? { ...data, save, startProgram, editing, setEditing } : null),
-    [data, save, startProgram, editing],
+    () => (data ? { ...data, save, startProgram, reload, editing, setEditing } : null),
+    [data, save, startProgram, reload, editing],
   )
 
   if (error)
