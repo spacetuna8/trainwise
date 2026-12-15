@@ -11,7 +11,7 @@ import { DayCard } from './DayCard'
 import { useWorkout } from './workoutContext'
 
 export function TrainScreen() {
-  const { profile: p, program, startProgram, recentSessions, training, moveDayUp, saveDay, deleteDay } = useProfile()
+  const { profile: p, program, startProgram, recentSessions, training, moveDayUp, saveDay, deleteDay, createExercise } = useProfile()
   const [editing, setEditing] = useState<EditDay | null>(null)
   const workout = useWorkout()
   const [previewing, setPreviewing] = useState(false)
@@ -122,6 +122,7 @@ export function TrainScreen() {
           onSave={saveDay}
           onDelete={() => deleteDay(editing.id!)}
           onClose={() => setEditing(null)}
+          onCreate={createExercise}
         />
       )}
       <div className="routines-head">

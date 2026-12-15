@@ -10,7 +10,7 @@ type Row = Record<string, unknown>
  */
 export function fakeSupabase(initial: Session | null = null, opts: { confirmEmail?: boolean; tables?: Record<string, Row[]> } = {}) {
   let session = initial
-  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], programs: [], program_days: [], program_exercises: [], workout_sessions: [], set_logs: [], ...structuredClone(opts.tables ?? {}) }
+  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], programs: [], program_days: [], program_exercises: [], workout_sessions: [], set_logs: [], custom_exercises: [], ...structuredClone(opts.tables ?? {}) }
   const listeners = new Set<(e: string, s: Session | null) => void>()
   const emit = (e: string) => listeners.forEach((l) => l(e, session))
   const login = (email: string) => {

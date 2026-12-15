@@ -1,7 +1,7 @@
 // Editing one routine (a program day): defaults for a new exercise, library search, and checks before saving.
 // Pure and unit-tested. Limits match the database checks on program_days and program_exercises.
 
-import { EXERCISES, exerciseBySlug, type Exercise } from './exercises'
+import { allExercises, exerciseBySlug, type Exercise } from './exercises'
 
 export type EditExercise = { exercise_slug: string; sets: number; rep_min: number; rep_max: number; target_rpe: number; rest_s: number }
 export type EditDay = { id: string | null; name: string; exercises: EditExercise[] }
@@ -17,7 +17,7 @@ export function newExercise(slug: string): EditExercise {
 /** Library exercises whose name contains the query, not already in the routine, alphabetical. */
 export function searchExercises(query: string, exclude: string[], max = 10): Exercise[] {
   const q = query.trim().toLowerCase()
-  return EXERCISES.filter((e) => !exclude.includes(e.slug) && (!q || e.name.toLowerCase().includes(q)))
+  return allExercises().filter((e) => !exclude.includes(e.slug) && (!q || e.name.toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, max)
 }

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { addCustomExercise, exerciseBySlug, setCustomExercises } from './exercises'
+import { setsPerMuscle } from './today'
 import { checkDay, clampRest, clampRpe, clampSets, move, newExercise, searchExercises } from './routineEdit'
 
 describe('routine editing', () => {
@@ -26,5 +28,17 @@ describe('routine editing', () => {
     expect(checkDay({ id: null, name: 'Legs', exercises: [] })).toMatch(/at least one/)
     expect(checkDay({ id: null, name: 'Legs', exercises: [{ ...ex, rep_min: 12, rep_max: 8 }] })).toMatch(/Back Squat: reps/)
     expect(checkDay({ id: null, name: 'Legs', exercises: [ex] })).toBeNull()
+  })
+
+  describe('own exercises', () => {
+    afterEach(() => setCustomExercises([]))
+    it('are found by search and count for their muscle', () => {
+      setCustomExercises([{ id: 'a1', name: 'Klimmzüge eng', muscle: 'Back', bodyweight: true }])
+      addCustomExercise({ id: 'a2', name: 'Landmine Press', muscle: 'Shoulders', bodyweight: false })
+      expect(searchExercises('klimm', []).map((e) => e.slug)).toEqual(['custom-a1'])
+      expect(exerciseBySlug('custom-a1')).toMatchObject({ name: 'Klimmzüge eng', primary: ['Back'], needs: [], pattern: 'custom' })
+      expect(exerciseBySlug('custom-a2')!.needs.length).toBeGreaterThan(0)
+      expect(setsPerMuscle([{ exercise_slug: 'custom-a2', is_warmup: false }]).find((m) => m.muscle === 'Shoulders')!.sets).toBe(1)
+    })
   })
 })

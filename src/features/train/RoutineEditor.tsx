@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { exerciseBySlug } from '../../lib/exercises'
+import { CUSTOM_MUSCLES, exerciseBySlug, type CustomMuscle } from '../../lib/exercises'
 import { checkDay, clampRest, clampRpe, clampSets, move, newExercise, searchExercises, type EditDay, type EditExercise } from '../../lib/routineEdit'
 import { mmss } from '../../lib/today'
 
@@ -10,13 +10,16 @@ export function RoutineEditor({
   onSave,
   onDelete,
   onClose,
+  onCreate,
 }: {
   initial: EditDay
   canDelete: boolean
   onSave: (d: EditDay) => Promise<void>
   onDelete: () => Promise<void>
   onClose: () => void
+  onCreate: (input: { name: string; muscle: CustomMuscle; bodyweight: boolean }) => Promise<string>
 }) {
+  const [creating, setCreating] = useState<{ name: string; muscle: CustomMuscle; bodyweight: boolean } | null>(null)
   const [day, setDay] = useState(initial)
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -112,8 +115,55 @@ export function RoutineEditor({
               + {p.name}
             </button>
           ))}
-          {picks.length === 0 && <span className="ink3">No exercise in the library matches. Try another word.</span>}
+          {query.trim() && !creating && (
+            <button type="button" className="ed-create" onClick={() => setCreating({ name: query.trim(), muscle: 'Chest', bodyweight: false })}>
+              + Create “{query.trim()}”
+            </button>
+          )}
         </div>
+        {creating && (
+          <section className="ed-ex ed-new" aria-label="Create your own exercise">
+            <span className="kicker">YOUR OWN EXERCISE</span>
+            <input className="ed-search" aria-label="New exercise name" value={creating.name} maxLength={60} onChange={(e) => setCreating({ ...creating, name: e.target.value })} />
+            <div className="ed-picks" role="group" aria-label="Muscle">
+              {CUSTOM_MUSCLES.map((m) => (
+                <button key={m} type="button" aria-pressed={creating.muscle === m} onClick={() => setCreating({ ...creating, muscle: m })}>
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div className="seg2 ed-load" role="group" aria-label="Load type">
+              {([['WEIGHTED', false], ['BODYWEIGHT', true]] as const).map(([l, v]) => (
+                <button key={l} type="button" aria-pressed={creating.bodyweight === v} onClick={() => setCreating({ ...creating, bodyweight: v })}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            <div className="row-buttons">
+              <button
+                type="button"
+                className="primary"
+                disabled={busy || !creating.name.trim()}
+                onClick={async () => {
+                  setBusy(true)
+                  setError(null)
+                  try {
+                    add(await onCreate(creating))
+                    setCreating(null)
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : String(e))
+                  }
+                  setBusy(false)
+                }}
+              >
+                Create and add
+              </button>
+              <button type="button" className="link" onClick={() => setCreating(null)}>
+                Cancel
+              </button>
+            </div>
+          </section>
+        )}
         {canDelete &&
           (confirmDelete ? (
             <div className="row-buttons">

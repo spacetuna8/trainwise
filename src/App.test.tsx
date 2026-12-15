@@ -345,6 +345,20 @@ describe('App', () => {
     expect(await screen.findByRole('region', { name: 'Legs' })).toHaveTextContent('Back Squat')
     expect(tables.program_days.find((d) => d.name === 'Legs')).toMatchObject({ program_id: 'p1', position: 2 })
 
+    // An exercise that isn't in the library: create it.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Legs' }))
+    const legs = screen.getByRole('dialog', { name: 'Edit routine' })
+    fireEvent.change(within(legs).getByLabelText('Find an exercise'), { target: { value: 'Pendulum Squat' } })
+    fireEvent.click(within(legs).getByRole('button', { name: '+ Create “Pendulum Squat”' }))
+    fireEvent.click(within(within(legs).getByRole('group', { name: 'Muscle' })).getByRole('button', { name: 'Quads' }))
+    fireEvent.click(within(legs).getByRole('button', { name: 'Create and add' }))
+    expect(await within(legs).findByRole('region', { name: 'Pendulum Squat' })).toBeInTheDocument()
+    fireEvent.click(within(legs).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Legs' })).toHaveTextContent('Pendulum Squat'))
+    const own = tables.custom_exercises[0]
+    expect(own).toMatchObject({ user_id: 'u1', name: 'Pendulum Squat', muscle: 'Quads', bodyweight: false })
+    expect(tables.program_exercises.some((e) => e.exercise_slug === `custom-${own.id}`)).toBe(true)
+
     // Delete Pull: the others close the gap.
     fireEvent.click(screen.getByRole('button', { name: 'Edit Pull' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete routine' }))
