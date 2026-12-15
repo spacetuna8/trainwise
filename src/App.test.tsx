@@ -98,7 +98,7 @@ describe('App', () => {
     next()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Your goal' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^Lose fat/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Lose fat fastest/ }))
     fireEvent.change(screen.getByLabelText(/Goal weight/), { target: { value: '75' } })
     fireEvent.click(screen.getByRole('button', { name: /Intermediate/ }))
     fireEvent.click(screen.getByRole('button', { name: /Lightly active/ }))

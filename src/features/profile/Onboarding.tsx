@@ -98,8 +98,8 @@ export function Onboarding({ initial, latestWeightKg, onSave, onCancel }: Props)
 
         {page === 1 && (
           <>
-            <Cards label="Goal" error={errors.goal} options={GOAL_OPTIONS} value={v.goal} onPick={(x) => set('goal', x)} />
-            <Field id="goal_weight_kg" label="Goal weight in kg (optional)" error={errors.goal_weight_kg}>
+            <Cards label="Main goal (pick the one that fits best)" error={errors.goal} options={GOAL_OPTIONS} value={v.goal} onPick={(x) => set('goal', x)} />
+            <Field id="goal_weight_kg" label={v.goal === 'recomp' ? 'Goal weight in kg (optional; below your weight adds a small deficit)' : 'Goal weight in kg (optional)'} error={errors.goal_weight_kg}>
               <input id="goal_weight_kg" inputMode="decimal" value={v.goal_weight_kg} onChange={(e) => set('goal_weight_kg', e.target.value)} placeholder="75" />
             </Field>
             <Cards label="Training experience" error={errors.experience} options={EXPERIENCE_OPTIONS} value={v.experience} onPick={(x) => set('experience', x)} />

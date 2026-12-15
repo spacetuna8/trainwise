@@ -54,10 +54,10 @@ export const ACTIVITY_OPTIONS: [ActivityLevel, string, string][] = [
 ]
 
 export const GOAL_OPTIONS: [Goal, string, string][] = [
-  ['cut', 'Lose fat', 'Eat a bit less, keep strength'],
-  ['recomp', 'Recomp', 'Lose fat and build muscle slowly'],
-  ['bulk', 'Build muscle', 'Eat a bit more, grow'],
-  ['strength', 'Get stronger', 'Focus on lifting numbers'],
+  ['recomp', 'Lose fat and build muscle', 'Both at once ("recomp"): high protein, small or no calorie deficit'],
+  ['cut', 'Lose fat fastest', 'Bigger calorie deficit, aim to keep the muscle you have'],
+  ['bulk', 'Build muscle fastest', 'Small calorie surplus, expect a little fat gain'],
+  ['strength', 'Get stronger', 'Maintenance calories, lifting numbers come first'],
 ]
 
 export const EXPERIENCE_OPTIONS: [Experience, string, string][] = [

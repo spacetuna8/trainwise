@@ -14,6 +14,7 @@ export function breakdownFor(p: Profile | null, weightKg: number | null, today: 
       goal: p.goal,
       trainingDaysPerWeek: p.training_weekdays.length,
       sessionMinutes: p.session_minutes,
+      goalWeightKg: p.goal_weight_kg == null ? null : Number(p.goal_weight_kg),
     },
     today,
   )

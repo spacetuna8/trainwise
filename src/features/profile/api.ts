@@ -63,6 +63,7 @@ export async function saveOnboarding(
     goal: profile.goal,
     trainingDaysPerWeek: profile.training_weekdays.length,
     sessionMinutes: profile.session_minutes,
+    goalWeightKg: profile.goal_weight_kg,
   })
   const next = pickTargets(breakdown)
   if (targetsChanged(previousTargets, next)) {

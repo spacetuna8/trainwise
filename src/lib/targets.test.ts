@@ -62,9 +62,20 @@ describe('computeTargets', () => {
     expect(t.protein_g).toBe(140) // 1.8 g/kg
   })
 
-  it('uses maintenance for recomp and strength', () => {
+  it('uses maintenance for recomp without a lower goal weight, and for strength', () => {
     expect(computeTargets({ ...noah, goal: 'recomp' }, today).adjustment).toBe(0)
+    expect(computeTargets({ ...noah, goal: 'recomp', goalWeightKg: noah.weightKg }, today).adjustment).toBe(0)
     expect(computeTargets({ ...noah, goal: 'strength' }, today).adjustment).toBe(0)
+  })
+
+  it('adds a small deficit for recomp when the goal weight is lower', () => {
+    const t = computeTargets({ ...noah, goal: 'recomp', goalWeightKg: 75 }, today)
+    const cut = computeTargets({ ...noah, goal: 'cut' }, today)
+    expect(t.adjustment).toBeLessThan(0)
+    expect(t.adjustment).toBeGreaterThan(cut.adjustment) // gentler than a cut
+    expect(-t.adjustment).toBeLessThanOrEqual(Math.round((0.005 * noah.weightKg * 7700) / 7 / 10) * 10) // ≤ ~0.5% BW/week
+    expect(-t.adjustment).toBeLessThanOrEqual(Math.round(t.tdee * 0.1 / 10) * 10 + 10)
+    expect(t.reason).toMatch(/towards 75 kg/)
   })
 
   it('never goes below the calorie floor', () => {

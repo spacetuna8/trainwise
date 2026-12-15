@@ -5,6 +5,9 @@
 // - Protein: gains in fat-free mass plateau around 1.6 g/kg/day (95% CI up to ~2.2), Morton et al. 2018,
 //   doi:10.1136/bjsports-2017-097608. We use more when cutting to protect muscle.
 // - Fat loss rate of about 0.5-1% of body weight per week to keep muscle, Helms et al. 2014, doi:10.1186/1550-2783-11-20
+// - Recomp (lose fat and build muscle at once) works in trained people with progressive training, high protein and
+//   at most a small deficit, Barakat et al. 2020, doi:10.1519/SSC.0000000000000584. So recomp eats at maintenance,
+//   or a small deficit (10%, at most ~0.5% body weight/week) when the goal weight is below the current weight.
 //
 // These are starting estimates. From phase 2 the weekly review adjusts calories from the real weight trend.
 
@@ -19,6 +22,8 @@ export type TargetInput = {
   goal: Goal
   trainingDaysPerWeek: number
   sessionMinutes: number
+  /** Optional goal weight. For recomp, a goal below the current weight adds a small deficit. */
+  goalWeightKg?: number | null
 }
 
 export type Targets = {
@@ -87,7 +92,13 @@ export function computeTargets(i: TargetInput, today: Date = new Date()): Target
     adjustment = Math.min(tdee * 0.1, 300)
     reason = `Building muscle: about ${round(adjustment, 10)} kcal above maintenance for slow, mostly lean gain.`
   } else if (i.goal === 'recomp') {
-    reason = 'Recomp: maintenance calories with high protein.'
+    if (i.goalWeightKg != null && i.goalWeightKg < i.weightKg - 0.5) {
+      const maxForRate = (0.005 * i.weightKg * KCAL_PER_KG_FAT) / 7 // about 0.5% of body weight per week
+      adjustment = -Math.min(tdee * (minor ? 0.05 : 0.1), maxForRate)
+      reason = `Lose fat and build muscle: a small deficit of about ${round(-adjustment, 10)} kcal, so you drift down towards ${i.goalWeightKg} kg slowly while high protein and progressive training build muscle.`
+    } else {
+      reason = 'Lose fat and build muscle: maintenance calories with high protein, so body weight stays about the same while body shape changes.'
+    }
   } else {
     reason = 'Strength: maintenance calories so training performance comes first.'
   }
