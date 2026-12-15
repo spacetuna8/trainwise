@@ -116,3 +116,13 @@ code { font-size: 0.9em; color: var(--ink-2); }
 .summary { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
 .summary dt { color: var(--ink-3); }
 .summary dd { margin: 0; color: var(--ink); }
+
+/* Targets */
+.targets .big { font-size: 40px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; margin: 4px 0 12px; }
+.targets .big span { font-size: 16px; font-weight: 500; color: var(--ink-2); }
+.macros { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.macro-head { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 14px; margin-bottom: 4px; }
+.macro-head strong { color: var(--ink); }
+.bar { height: 6px; border-radius: var(--r-pill); background: var(--line-strong); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); border-radius: var(--r-pill); }
+.targets .extras, .note { font-size: 13px; color: var(--ink-3); margin-top: 10px; }
