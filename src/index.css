@@ -360,3 +360,31 @@ button.danger { color: var(--danger); }
 .lg-foot .hint { line-height: 1.5; margin: 0; }
 .lg-discard { height: 44px; border: 0; background: none; color: var(--danger); font-size: 12px; letter-spacing: 0.06em; cursor: pointer; }
 .hero.active { background: var(--accent-bg); gap: 10px; }
+
+/* Logger view switch and Focus view */
+.spread.center { align-items: center; }
+.seg2 { display: flex; flex: none; border: 1px solid var(--line-strong); border-radius: var(--r-pill); overflow: hidden; }
+.seg2 button { height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--ink-2); font-size: 11px; letter-spacing: 0.06em; cursor: pointer; }
+.seg2 button[aria-pressed='true'] { background: var(--accent); color: var(--bg); }
+.fv { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); }
+.fv-dots { display: flex; margin: 0 -3px; }
+.fv-dots button { height: 44px; padding: 0 3px; border: 0; background: none; display: flex; align-items: center; cursor: pointer; }
+.fv-dots span { display: block; width: 10px; height: 8px; border-radius: 2px; background: var(--line-strong); transition: width 0.2s; }
+.fv-dots span.done { background: var(--accent-line); }
+.fv-dots span.cur { width: 28px; background: var(--accent); }
+.fv-title { gap: 6px; }
+.fv-title .kicker.accent { font-size: 12px; }
+.fv-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.fv-info .lg-sug { font-size: 13px; }
+.fv-wu { align-self: flex-start; height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: transparent; color: var(--ink-2); font-size: 11px; letter-spacing: 0.06em; cursor: pointer; }
+.fv-wu.on { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent-ink); }
+.fv-box { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px; margin-bottom: -8px; }
+.fv-box button { width: 60px; height: 60px; flex: none; border-radius: var(--r-pill); border: 0; background: var(--line); color: var(--ink); font-size: 26px; cursor: pointer; }
+.fv-val { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.fv-val .serif { font-size: 56px; line-height: 1; }
+.fv .cta.big { height: 64px; font-size: 18px; padding: 0 20px; margin-top: 8px; }
+.fv-logged { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
+.fv-logged span { font-size: 12px; letter-spacing: 0.06em; color: var(--accent); border: 1px solid var(--accent-line); border-radius: var(--r-sm); padding: 6px 9px; }
+.fv-rpe { margin-left: 0; margin-top: -8px; }
+.fv-nav { margin-top: auto; }
+.fv-nav button { height: 44px; border: 0; background: none; color: var(--ink-2); font-size: 12px; letter-spacing: 0.06em; cursor: pointer; }

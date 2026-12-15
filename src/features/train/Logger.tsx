@@ -3,6 +3,7 @@ import { exerciseName } from '../../lib/programs'
 import { exerciseBySlug } from '../../lib/exercises'
 import { mmss } from '../../lib/today'
 import { applyDeload, cascadeWeight, isPb, MAX_SETS, prevLabel, removeSet, RPE_CHOICES, schemeLabel, toggleWarmup, type DraftExercise, type DraftSet } from '../../lib/workout'
+import { FocusView } from './FocusView'
 import { useWorkout } from './workoutContext'
 
 const kg = (n: number) => `${Math.round(n * 100) / 100}`
@@ -16,6 +17,11 @@ export function Logger({ onHide }: { onHide?: () => void }) {
 
   const [rpeOpen, setRpeOpen] = useState<string | null>(null)
   const [restTotal, setRestTotal] = useState(0)
+  const [mode, setModeState] = useState<'list' | 'focus'>(() => (localStorage.getItem('trainwise-logger-mode') === 'focus' ? 'focus' : 'list'))
+  const setMode = (m: 'list' | 'focus') => {
+    localStorage.setItem('trainwise-logger-mode', m)
+    setModeState(m)
+  }
   const focusW = useRef<{ i: number; k: number; w: string } | null>(null)
 
   // Ticks the session clock and the rest timer.
@@ -137,10 +143,21 @@ export function Logger({ onHide }: { onHide?: () => void }) {
         </button>
       </header>
       <div className="lg-head">
-        <h1 className="serif m">{d.day_name}</h1>
-        <span className="kicker">
-          {doneSets}/{allSets} SETS · <span className="accent">● SAVED ON PHONE</span>
-        </span>
+        <div className="spread center">
+          <div className="stack">
+            <h1 className="serif m">{d.day_name}</h1>
+            <span className="kicker">
+              {doneSets}/{allSets} SETS · <span className="accent">● SAVED ON PHONE</span>
+            </span>
+          </div>
+          <div className="seg2" role="group" aria-label="Workout view">
+            {(['list', 'focus'] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                {m.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="lg-progress" aria-hidden="true">
           <span style={{ width: `${allSets ? (doneSets / allSets) * 100 : 0}%` }} />
         </div>
@@ -163,7 +180,9 @@ export function Logger({ onHide }: { onHide?: () => void }) {
         </div>
       )}
 
-      <div className="lg-list">
+      {mode === 'focus' && <FocusView draft={d} setEx={setEx} setSet={setSet} toggleDone={toggleDone} finish={() => void w.finish()} />}
+
+      {mode === 'list' && <div className="lg-list">
         {w.notice && <p className="notice">{w.notice}</p>}
         {d.exercises.map((ex, i) => {
           const name = exerciseName(ex.exercise_slug)
@@ -296,7 +315,7 @@ export function Logger({ onHide }: { onHide?: () => void }) {
             </button>
           )}
         </div>
-      </div>
+      </div>}
     </main>
   )
 }

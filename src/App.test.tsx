@@ -290,6 +290,25 @@ describe('App', () => {
     expect(rows.map((l) => [l.set_no, l.weight_kg, l.is_warmup])).toEqual([[1, 30, true], [2, 52.5, false]])
   })
 
+  it('logs sets one at a time in the Focus view', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
+    render(<App client={client} />)
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Next workout' })).getByRole('button', { name: /Start session/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'FOCUS' }))
+    expect(screen.getByText('EXERCISE 1/1 · SET 1/2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'More weight' })) // 52.5 → 55
+    fireEvent.click(screen.getByRole('button', { name: 'More reps' })) // 8 → 9
+    fireEvent.click(screen.getByRole('button', { name: /Log set 1/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Lat Pulldown last set RPE' })).getByRole('button', { name: '9' }))
+    expect(screen.getByText('✓ 55×9 @9')).toBeInTheDocument()
+    expect(screen.getByText('EXERCISE 1/1 · SET 2/2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Log set 2/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Finish session/ }))
+    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    const rows = tables.set_logs.filter((l) => l.session_id !== 'sx')
+    expect(rows.map((l) => [l.weight_kg, l.reps, l.rpe])).toEqual([[55, 9, 9], [55, 8, null]])
+  })
+
   it('keeps the workout on the phone when offline and saves it once, when back online', async () => {
     const { client, tables, offline } = fakeSupabase(signedIn, { tables: withProgram })
     const first = render(<App client={client} />)
