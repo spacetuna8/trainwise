@@ -6,6 +6,10 @@ import type { PlannedProgram } from '../../lib/programs'
 export type ProfileState = ProfileData & {
   save: (input: OnboardingInput) => Promise<void>
   startProgram: (plan: PlannedProgram) => Promise<void>
+  /** Adds a weigh-in (kg). */
+  logWeight: (kg: number) => Promise<void>
+  /** Moves a program day one place up in the rotation. */
+  moveDayUp: (index: number) => Promise<void>
   reload: () => Promise<void>
   editing: boolean
   setEditing: (v: boolean) => void
