@@ -85,3 +85,34 @@ button.secondary {
 .error { color: var(--danger); margin: 8px 4px; }
 .notice { color: var(--ink-2); margin: 8px 4px; }
 code { font-size: 0.9em; color: var(--ink-2); }
+
+/* Onboarding */
+.onboarding .steps { display: flex; gap: 6px; margin-bottom: 18px; }
+.onboarding .steps span { flex: 1; height: 4px; border-radius: var(--r-pill); background: var(--line-strong); }
+.onboarding .steps span.on { background: var(--accent); }
+.field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.field legend { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; padding: 0; }
+.field-error { color: var(--danger); font-size: 13px; }
+.form textarea {
+  font: inherit; font-size: 16px; color: var(--ink); resize: vertical;
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 12px;
+}
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.seg, .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg button, .chips button {
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-pill);
+  padding: 10px 16px; min-height: 44px; cursor: pointer; color: var(--ink-2);
+}
+.seg button { flex: 1; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choices button {
+  text-align: left; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+}
+.choices button span { color: var(--ink-3); font-size: 14px; }
+.seg button[aria-pressed='true'], .chips button[aria-pressed='true'], .choices button[aria-pressed='true'] {
+  border-color: var(--accent); background: var(--accent-bg); color: var(--ink);
+}
+.summary { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+.summary dt { color: var(--ink-3); }
+.summary dd { margin: 0; color: var(--ink); }

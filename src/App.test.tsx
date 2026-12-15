@@ -2,9 +2,19 @@ import type { Session } from '@supabase/supabase-js'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
-import { fakeSupabase } from './test/fakeSupabase'
+import { blankProfile, fakeSupabase } from './test/fakeSupabase'
 
 const signedIn = { user: { id: 'u1', email: 'noah@example.com' } } as unknown as Session
+const onboarded = {
+  profiles: [
+    {
+      ...blankProfile('u1'), display_name: 'Noah', birth_date: '2008-03-20', sex: 'male', height_cm: 180, goal: 'cut',
+      goal_weight_kg: 75, experience: 'intermediate', activity_level: 'light', training_weekdays: [2, 4, 6],
+      session_minutes: 75, equipment: ['Barbell'], onboarded_at: '2026-12-15T06:00:00Z',
+    },
+  ],
+  body_measurements: [{ id: 'm1', user_id: 'u1', weight_kg: 78, measured_at: '2026-12-15T06:00:00Z' }],
+}
 
 async function fill(email: string, password: string) {
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: email } })
@@ -27,7 +37,7 @@ describe('App', () => {
 
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct-horse' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'About you' })).toBeInTheDocument()
     expect(auth.signInWithPassword).toHaveBeenLastCalledWith({ email: 'noah@example.com', password: 'correct-horse' })
   })
 
@@ -58,15 +68,65 @@ describe('App', () => {
   })
 
   it('switches tabs and signs out from Me', async () => {
-    const { client } = fakeSupabase(signedIn)
+    const { client } = fakeSupabase(signedIn, { tables: onboarded })
     render(<App client={client} />)
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Me' }))
     expect(screen.getByRole('button', { name: 'Me' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('noah@example.com')).toBeInTheDocument()
+    expect(screen.getByText('Tue, Thu, Sat')).toBeInTheDocument()
+    expect(screen.getByText('78 kg')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('walks a new user through onboarding and saves profile and weight', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: { profiles: [blankProfile('u1')] } })
+    render(<App client={client} />)
+    const next = () => fireEvent.click(screen.getByRole('button', { name: /Next|Finish/ }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'About you' })).toBeInTheDocument()
+    next()
+    expect(screen.getByText('Add your birth date.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Birth date'), { target: { value: '2008-03-20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Male' }))
+    fireEvent.change(screen.getByLabelText('Height (cm)'), { target: { value: '180' } })
+    fireEvent.change(screen.getByLabelText('Weight (kg)'), { target: { value: '78,4' } })
+    next()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Your goal' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Lose fat/ }))
+    fireEvent.change(screen.getByLabelText(/Goal weight/), { target: { value: '75' } })
+    fireEvent.click(screen.getByRole('button', { name: /Intermediate/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Lightly active/ }))
+    next()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Barbell' }))
+    next()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Food and health' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Allergies/), { target: { value: 'peanuts' } })
+    next()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    expect(tables.profiles[0]).toMatchObject({ sex: 'male', height_cm: 180, goal: 'cut', training_weekdays: [2, 4], allergies: ['peanuts'] })
+    expect(tables.profiles[0].onboarded_at).toBeTruthy()
+    expect(tables.body_measurements).toEqual([expect.objectContaining({ user_id: 'u1', weight_kg: 78.4 })])
+  })
+
+  it('edits the profile without adding a duplicate weigh-in', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: onboarded })
+    render(<App client={client} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Me' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    expect(screen.getByLabelText('Weight (kg)')).toHaveValue('78')
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: /Next|Finish/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Noah' })).toBeInTheDocument()
+    expect(tables.body_measurements).toHaveLength(1)
   })
 })
