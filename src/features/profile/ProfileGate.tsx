@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OnboardingInput } from '../../lib/profile'
 import type { PlannedProgram } from '../../lib/programs'
-import { moveDayUp as saveMove, startProgram as saveProgram } from '../train/api'
+import type { EditDay } from '../../lib/routineEdit'
+import { deleteDay as removeDay, moveDayUp as saveMove, saveDay as storeDay, startProgram as saveProgram } from '../train/api'
 import { loadProfile, logWeight as saveWeight, saveOnboarding, type ProfileData } from './api'
 import { ProfileContext, type ProfileState } from './context'
 import { Onboarding } from './Onboarding'
@@ -63,9 +64,27 @@ export function ProfileGate({ client, userId, children }: { client: SupabaseClie
     [client, data, reload],
   )
 
+  const saveDay = useCallback(
+    async (day: EditDay) => {
+      if (!data?.program) return
+      await storeDay(client, userId, data.program, day)
+      await reload()
+    },
+    [client, userId, data, reload],
+  )
+
+  const deleteDay = useCallback(
+    async (dayId: string) => {
+      if (!data?.program) return
+      await removeDay(client, data.program, dayId)
+      await reload()
+    },
+    [client, data, reload],
+  )
+
   const value = useMemo<ProfileState | null>(
-    () => (data ? { ...data, save, startProgram, logWeight, moveDayUp, reload, editing, setEditing } : null),
-    [data, save, startProgram, logWeight, moveDayUp, reload, editing],
+    () => (data ? { ...data, save, startProgram, logWeight, moveDayUp, saveDay, deleteDay, reload, editing, setEditing } : null),
+    [data, save, startProgram, logWeight, moveDayUp, saveDay, deleteDay, reload, editing],
   )
 
   if (error)

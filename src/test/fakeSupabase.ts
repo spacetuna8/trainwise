@@ -61,7 +61,7 @@ class Query implements PromiseLike<Result> {
   private filters: ((r: Row) => boolean)[] = []
   private sort?: { col: string; asc: boolean }
   private max?: number
-  private op: 'select' | 'update' | 'insert' = 'select'
+  private op: 'select' | 'update' | 'insert' | 'delete' = 'select'
   private patch?: Row
   private single = false
 
@@ -85,6 +85,7 @@ class Query implements PromiseLike<Result> {
   order(col: string, o?: { ascending?: boolean }) { this.sort = { col, asc: o?.ascending ?? true }; return this }
   limit(n: number) { this.max = n; return this }
   maybeSingle() { this.single = true; return this }
+  delete() { this.op = 'delete'; return this }
   update(patch: Row) { this.op = 'update'; this.patch = patch; return this }
   insert(rows: Row | Row[]) {
     this.op = 'insert'
@@ -110,6 +111,16 @@ class Query implements PromiseLike<Result> {
       return null
     }
     let hit = rows.filter((r) => this.filters.every((f) => f(r)))
+    if (this.op === 'delete') {
+      const keep = rows.filter((r) => !this.filters.every((f) => f(r)))
+      // Cascade like the database: a deleted program day takes its exercises with it.
+      if (this.table === 'program_days') {
+        const gone = new Set(hit.map((r) => r.id))
+        this.tables.program_exercises = this.tables.program_exercises.filter((e) => !gone.has(e.program_day_id))
+      }
+      this.tables[this.table] = keep
+      return null
+    }
     if (this.op === 'update') {
       hit.forEach((r) => Object.assign(r, this.patch))
       return null
