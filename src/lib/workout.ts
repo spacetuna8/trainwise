@@ -20,7 +20,7 @@ export type PlannedExercise = { exercise_slug: string; sets: number; rep_min: nu
 export type PlannedDay = { id: string | null; position: number; name: string; exercises: PlannedExercise[] }
 
 /** Weight and reps are kept as typed (strings) so editing never fights the keyboard; parsed on save. */
-export type DraftSet = { weight: string; reps: string; rpe: number | null; done_at: string | null }
+export type DraftSet = { weight: string; reps: string; rpe: number | null; done_at: string | null; /** Warm-up: logged, but not used for bests, suggestions or weekly sets. */ wu?: boolean }
 
 export type DraftExercise = Omit<PlannedExercise, 'sets'> & {
   position: number
@@ -141,6 +141,7 @@ export function setResult(s: DraftSet): SetResult | null {
 
 /** True when this set beats every earlier estimated 1RM for the exercise (needs some history). */
 export function isPb(ex: DraftExercise, s: DraftSet): boolean {
+  if (s.wu) return false
   const r = setResult(s)
   return r != null && ex.best_e1rm > 0 && e1rm(r.weight_kg, r.reps, r.rpe) > ex.best_e1rm
 }
@@ -164,7 +165,7 @@ export function toSetRows(d: Draft): SetRow[] {
       const r = setResult(s)
       if (!r) return []
       n += 1
-      return [{ exercise_slug: ex.exercise_slug, position: ex.position, set_no: n, weight_kg: r.weight_kg, reps: r.reps, rpe: r.rpe, is_warmup: false, logged_at: s.done_at! }]
+      return [{ exercise_slug: ex.exercise_slug, position: ex.position, set_no: n, weight_kg: r.weight_kg, reps: r.reps, rpe: r.rpe, is_warmup: Boolean(s.wu), logged_at: s.done_at! }]
     })
   })
 }
@@ -178,7 +179,7 @@ export function summarize(d: Draft): { sets: number; volume_kg: number; pbs: num
     let exPb = false
     for (const s of ex.sets) {
       const r = setResult(s)
-      if (!r) continue
+      if (!r || s.wu) continue
       sets += 1
       volume += r.weight_kg * r.reps
       done.add(ex.exercise_slug)
@@ -205,4 +206,30 @@ export function nextDayIndex(
   }
   const last = recent.find((s) => s.program_id === programId && s.day_position != null)
   return nextRotationIndex(dayCount, last?.day_position ?? null)
+}
+
+/** "3×8–12", or "3×8–12 + 1W" with warm-ups. */
+export function schemeLabel(ex: DraftExercise): string {
+  const w = ex.sets.filter((s) => s.wu).length
+  return `${ex.sets.length - w}×${ex.rep_min}–${ex.rep_max}${w ? ` + ${w}W` : ''}`
+}
+
+/** What the same working set was last time ("50×12"), or "—". Warm-ups show "—". */
+export function prevLabel(ex: DraftExercise, k: number): string {
+  if (ex.sets[k]?.wu) return '—'
+  const n = ex.sets.slice(0, k).filter((s) => !s.wu).length
+  const p = ex.last[n]
+  return p ? `${p.weight_kg === 0 ? 'BW' : fmt(p.weight_kg)}×${p.reps}` : '—'
+}
+
+/** Marks a set as warm-up or back to working. */
+export const toggleWarmup = (ex: DraftExercise, k: number): DraftExercise => ({ ...ex, sets: ex.sets.map((s, j) => (j === k ? { ...s, wu: !s.wu } : s)) })
+
+/** Removes a set (at least one stays). */
+export const removeSet = (ex: DraftExercise, k: number): DraftExercise => (ex.sets.length <= 1 ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== k) })
+
+/** A changed weight carries to the later working sets that still had the old weight and aren't done. */
+export function cascadeWeight(ex: DraftExercise, k: number, from: string, to: string): DraftExercise {
+  if (from === to || ex.sets[k]?.wu) return ex
+  return { ...ex, sets: ex.sets.map((s, j) => (j > k && !s.wu && !s.done_at && s.weight === from ? { ...s, weight: to } : s)) }
 }

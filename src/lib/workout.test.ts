@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDeload, buildDraft, isPb, nextDayIndex, parseWeight, sessionsOf, summarize, toSetRows, type HistorySet, type PlannedDay } from './workout'
+import { cascadeWeight, prevLabel, removeSet, schemeLabel, toggleWarmup, applyDeload, buildDraft, isPb, nextDayIndex, parseWeight, sessionsOf, summarize, toSetRows, type HistorySet, type PlannedDay } from './workout'
 
 const day: PlannedDay = {
   id: 'd1',
@@ -116,5 +116,35 @@ describe('nextDayIndex', () => {
     expect(nextDayIndex(3, 'p1', recent, ['d2', 'd1', 'd3'])).toBe(1)
     // A deleted day falls back to position.
     expect(nextDayIndex(3, 'p1', [{ program_id: 'p1', day_position: 0, program_day_id: 'gone' }], ['d1', 'd2', 'd3'])).toBe(1)
+  })
+})
+
+describe('warm-ups and set helpers', () => {
+  const base = {
+    exercise_slug: 'bench-press', rep_min: 8, rep_max: 12, target_rpe: 8, rest_s: 120, position: 0, planned_sets: 2, suggestion: null,
+    last: [{ weight_kg: 60, reps: 10, rpe: 8 }, { weight_kg: 60, reps: 9, rpe: 9 }], best_e1rm: 80, deload: null,
+  }
+  const set = (weight: string, extra = {}) => ({ weight, reps: '10', rpe: null, done_at: null, ...extra })
+
+  it('labels warm-ups and keeps PREV on working sets', () => {
+    const ex = toggleWarmup({ ...base, sets: [set('40'), set('60'), set('60')] }, 0)
+    expect(schemeLabel(ex)).toBe('2×8–12 + 1W')
+    expect([0, 1, 2].map((k) => prevLabel(ex, k))).toEqual(['—', '60×10', '60×9'])
+  })
+
+  it('saves warm-ups flagged, and leaves them out of the summary and bests', () => {
+    const t = '2026-12-15T16:00:00Z'
+    const ex = { ...base, sets: [set('40', { wu: true, done_at: t, reps: '15' }), set('100', { done_at: t })] }
+    const d = { v: 1 as const, id: 'w', program_id: null, program_day_id: null, day_name: 'Push', day_position: 0, started_at: t, finished_at: null, exercises: [ex] }
+    expect(toSetRows(d).map((r) => [r.set_no, r.is_warmup])).toEqual([[1, true], [2, false]])
+    expect(summarize(d)).toMatchObject({ sets: 1, volume_kg: 1000 })
+    expect(isPb(ex, ex.sets[0])).toBe(false)
+  })
+
+  it('removes a set and carries a weight change forward', () => {
+    const ex = { ...base, sets: [set('60'), set('60', { done_at: 'x' }), set('60'), set('50')] }
+    expect(cascadeWeight(ex, 0, '60', '62.5').sets.map((s) => s.weight)).toEqual(['60', '60', '62.5', '50'])
+    expect(removeSet(ex, 3).sets).toHaveLength(3)
+    expect(removeSet({ ...base, sets: [set('60')] }, 0).sets).toHaveLength(1)
   })
 })

@@ -10,9 +10,9 @@ import { useWorkout } from './train/workoutContext'
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** Today, laid out like GymTracker: next session, week goal, last 4 weeks, bodyweight, sets per muscle. */
-export function TodayScreen({ onOpenRoutines }: { onOpenRoutines: () => void }) {
+export function TodayScreen({ onOpenRoutines, onResume }: { onOpenRoutines: () => void; onResume: () => void }) {
   const { profile, program, recentSessions, training, targets, logWeight } = useProfile()
-  const { start, status } = useWorkout()
+  const { start, status, draft } = useWorkout()
   const tz = profile?.time_zone || 'Europe/Zurich'
   const [now] = useState(() => new Date())
   const today = dayKey(now, tz)
@@ -37,7 +37,21 @@ export function TodayScreen({ onOpenRoutines }: { onOpenRoutines: () => void }) 
   return (
     <>
       <h1 className="sr-only">Today</h1>
-      <section className="block hero" aria-label="Next workout">
+      {draft && (
+        <section className="block hero active" aria-label="Workout in progress">
+          <span className="kicker accent">● IN PROGRESS</span>
+          <h2 className="serif xl">{draft.day_name}</h2>
+          <span className="kicker">
+            STARTED {new Date(draft.started_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz })} ·{' '}
+            {draft.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done_at).length, 0)}/{draft.exercises.reduce((n, e) => n + e.sets.length, 0)} SETS
+          </span>
+          <button type="button" className="cta" onClick={onResume}>
+            <span>Resume session</span>
+            <span aria-hidden="true">▸</span>
+          </button>
+        </section>
+      )}
+      {!draft && <section className="block hero" aria-label="Next workout">
         {next ? (
           <>
             <div className="spread">
@@ -84,7 +98,7 @@ export function TodayScreen({ onOpenRoutines }: { onOpenRoutines: () => void }) 
             </button>
           </>
         )}
-      </section>
+      </section>}
 
       <section className="block week" aria-label="This week">
         <div className="stack">

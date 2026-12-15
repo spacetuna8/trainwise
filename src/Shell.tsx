@@ -13,14 +13,16 @@ import { useWorkout } from './features/train/workoutContext'
 export function Shell() {
   const [tab, setTab] = useState<TabId>('today')
   const [now] = useState(() => new Date())
+  // The workout in progress can be put aside to look at Today; it comes back with Resume.
+  const [hiddenId, setHiddenId] = useState<string | null>(null)
   const { draft, saved } = useWorkout()
   const { profile, training } = useProfile()
 
   // While a workout is open (or just saved) the logger takes the whole screen.
-  if (draft || saved)
+  if (saved || (draft && (draft.id !== hiddenId || draft.finished_at)))
     return (
       <div className="app">
-        <Logger />
+        <Logger onHide={draft ? () => setHiddenId(draft.id) : undefined} />
       </div>
     )
 
@@ -40,7 +42,7 @@ export function Shell() {
         </button>
       </header>
       <main className={flush ? 'screen flush' : 'screen'}>
-        {tab === 'today' && <TodayScreen onOpenRoutines={() => setTab('routines')} />}
+        {tab === 'today' && <TodayScreen onOpenRoutines={() => setTab('routines')} onResume={() => setHiddenId(null)} />}
         {tab === 'routines' && <TrainScreen />}
         {tab === 'body' && <Body />}
         {tab === 'me' && <MeScreen />}

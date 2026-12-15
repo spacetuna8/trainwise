@@ -205,14 +205,16 @@ describe('App', () => {
     fireEvent.click(within(pull).getByRole('button', { name: 'Start Pull' }))
 
     const card = await screen.findByRole('region', { name: 'Lat Pulldown' })
-    expect(card).toHaveTextContent('Last time: 50×12 @8, 50×12 @8')
+    expect(card).toHaveTextContent('2×8–12 · 1:30')
+    expect(card).toHaveTextContent('PREV')
+    expect(card).toHaveTextContent('150×12')
     expect(card).toHaveTextContent(/go up to 52.5 kg/)
     expect(within(card).getByLabelText('Lat Pulldown set 1 weight in kg')).toHaveValue('52.5')
 
     expect(within(card).getByLabelText('Lat Pulldown set 1 reps')).toHaveValue('8') // back to the bottom of the range
     fireEvent.change(within(card).getByLabelText('Lat Pulldown set 1 reps'), { target: { value: '11' } })
     fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 1 done' }))
-    expect(screen.getByRole('timer', { name: 'Rest timer' })).toHaveTextContent(/Rest 1:3\d|Rest 1:29/)
+    expect(screen.getByRole('timer', { name: 'Rest timer' })).toHaveTextContent(/REST · NEXTLat Pulldown · set 2(1:30|1:29)/)
     fireEvent.click(within(within(card).getByRole('group', { name: 'Lat Pulldown set 1 RPE' })).getByRole('button', { name: '8.5' }))
     expect(card).toHaveTextContent('New best')
     fireEvent.change(within(card).getByLabelText('Lat Pulldown set 2 reps'), { target: { value: '9' } })
@@ -262,6 +264,30 @@ describe('App', () => {
     expect(Object.fromEntries(tables.program_days.map((d) => [d.name, d.position]))).toEqual({ Push: 1, Pull: 0 })
     // Push was done last, so Pull (now first) is still next.
     expect(screen.getByRole('region', { name: 'Pull' })).toHaveTextContent('NEXT')
+  })
+
+  it('logs warm-ups, deletes sets, and can step back to Today mid-workout', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
+    render(<App client={client} />)
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Next workout' })).getByRole('button', { name: /Start session/ }))
+    const card = await screen.findByRole('region', { name: 'Lat Pulldown' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 1: warm-up' }))
+    expect(card).toHaveTextContent('1×8–12 + 1W')
+    fireEvent.change(within(card).getByLabelText('Lat Pulldown warm-up set weight in kg'), { target: { value: '30' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown warm-up set done' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 1 done' }))
+    fireEvent.click(within(card).getByRole('button', { name: '+ SET' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Delete Lat Pulldown set 2' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }))
+    const active = screen.getByRole('region', { name: 'Workout in progress' })
+    expect(active).toHaveTextContent('2/2 SETS')
+    fireEvent.click(within(active).getByRole('button', { name: /Resume session/ }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish workout' }))
+    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    const rows = tables.set_logs.filter((l) => l.session_id !== 'sx')
+    expect(rows.map((l) => [l.set_no, l.weight_kg, l.is_warmup])).toEqual([[1, 30, true], [2, 52.5, false]])
   })
 
   it('keeps the workout on the phone when offline and saves it once, when back online', async () => {
