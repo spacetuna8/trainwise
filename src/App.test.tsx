@@ -299,6 +299,10 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More weight' })) // 52.5 → 55
     fireEvent.click(screen.getByRole('button', { name: 'More reps' })) // 8 → 9
     fireEvent.click(screen.getByRole('button', { name: /Log set 1/ }))
+    expect(screen.getByRole('timer', { name: 'Rest timer' })).toHaveTextContent(/REST1:(30|29)UP NEXTLat Pulldown · set 2/)
+    expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k !== 'trainwise-logger-mode')!)!).rest.total).toBe(90)
+    fireEvent.click(screen.getByRole('button', { name: 'SKIP' }))
+    expect(screen.queryByRole('timer')).toBeNull()
     fireEvent.click(within(screen.getByRole('group', { name: 'Lat Pulldown last set RPE' })).getByRole('button', { name: '9' }))
     expect(screen.getByText('✓ 55×9 @9')).toBeInTheDocument()
     expect(screen.getByText('EXERCISE 1/1 · SET 2/2')).toBeInTheDocument()

@@ -388,3 +388,16 @@ button.danger { color: var(--danger); }
 .fv-rpe { margin-left: 0; margin-top: -8px; }
 .fv-nav { margin-top: auto; }
 .fv-nav button { height: 44px; border: 0; background: none; color: var(--ink-2); font-size: 12px; letter-spacing: 0.06em; cursor: pointer; }
+
+/* Full-screen rest timer (Focus view) */
+.rest-full {
+  position: fixed; inset: 0; z-index: 20; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 0 24px;
+}
+.rf-k { font-size: 13px; color: var(--accent); letter-spacing: 0.2em; }
+.rf-time { font-size: 125px; line-height: 0.9; letter-spacing: -0.04em; }
+.rf-bar { width: 100%; height: 4px; margin: 0; }
+.rf-next { align-items: center; gap: 6px; font-size: 17px; font-weight: 500; text-align: center; }
+.rf-btns { display: flex; gap: 8px; width: 100%; }
+.rf-btns button { flex: 1; height: 56px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font-size: 14px; letter-spacing: 0.06em; cursor: pointer; }
+.rf-btns .solid { border: 0; background: var(--accent); color: var(--bg); font-weight: 600; }

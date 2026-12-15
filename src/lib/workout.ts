@@ -45,6 +45,8 @@ export type Draft = {
   started_at: string
   finished_at: string | null
   exercises: DraftExercise[]
+  /** Rest timer (epoch ms end, total seconds), kept with the draft so it survives leaving the app. */
+  rest?: { end: number; total: number } | null
 }
 
 export const RPE_CHOICES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10]

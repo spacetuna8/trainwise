@@ -11,12 +11,10 @@ const kg = (n: number) => `${Math.round(n * 100) / 100}`
 /** Full-screen workout logger. Big inputs and buttons for one-handed use between sets. */
 export function Logger({ onHide }: { onHide?: () => void }) {
   const w = useWorkout()
-  const [restEnd, setRestEnd] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   const [rpeOpen, setRpeOpen] = useState<string | null>(null)
-  const [restTotal, setRestTotal] = useState(0)
   const [mode, setModeState] = useState<'list' | 'focus'>(() => (localStorage.getItem('trainwise-logger-mode') === 'focus' ? 'focus' : 'list'))
   const setMode = (m: 'list' | 'focus') => {
     localStorage.setItem('trainwise-logger-mode', m)
@@ -92,6 +90,10 @@ export function Logger({ onHide }: { onHide?: () => void }) {
       </main>
     )
 
+  const restEnd = d.rest?.end ?? null
+  const restTotal = d.rest?.total ?? 0
+  const setRest = (r: { end: number; total: number } | null) => w.update((dr) => ({ ...dr, rest: r }))
+  const addRest = (sec: number) => d.rest && setRest({ ...d.rest, end: Math.max(Date.now(), d.rest.end + sec * 1000) })
   const restLeft = restEnd == null ? 0 : Math.max(0, Math.ceil((restEnd - now) / 1000))
 
   const setEx = (i: number, fn: (ex: DraftExercise) => DraftExercise) =>
@@ -108,8 +110,7 @@ export function Logger({ onHide }: { onHide?: () => void }) {
     if (next && !next.done_at && next.weight === '' && s.weight !== '' && !s.wu) setSet(i, k + 1, { weight: s.weight })
     const t = Date.now()
     setNow(t)
-    setRestTotal(d!.exercises[i].rest_s)
-    setRestEnd(t + d!.exercises[i].rest_s * 1000)
+    setRest({ end: t + d!.exercises[i].rest_s * 1000, total: d!.exercises[i].rest_s })
     if (!s.wu) setRpeOpen(`${i}-${k}`)
   }
 
@@ -163,17 +164,43 @@ export function Logger({ onHide }: { onHide?: () => void }) {
         </div>
       </div>
 
-      {restEnd != null && restLeft > 0 && (
+      {mode === 'focus' && restLeft > 0 && (
+        <div className="rest-full" role="timer" aria-label="Rest timer">
+          <span className="rf-k">REST</span>
+          <span className="serif rf-time">{mmss(restLeft)}</span>
+          <div className="lg-progress rf-bar" aria-hidden="true">
+            <span style={{ width: `${restTotal ? Math.min(100, (restLeft / restTotal) * 100) : 0}%` }} />
+          </div>
+          <div className="stack rf-next">
+            <span className="kicker ink3">UP NEXT</span>
+            <span>{nextUp}</span>
+          </div>
+          <div className="rf-btns">
+            <button type="button" onClick={() => addRest(-15)}>
+              −15
+            </button>
+            <button type="button" onClick={() => addRest(30)}>
+              +30
+            </button>
+            <button type="button" className="solid" onClick={() => setRest(null)}>
+              SKIP
+            </button>
+          </div>
+          <span className="kicker ink3">TIMER IS SAVED · KEEPS RUNNING IF YOU LEAVE THE APP</span>
+        </div>
+      )}
+
+      {mode === 'list' && restEnd != null && restLeft > 0 && (
         <div className="lg-rest" role="timer" aria-label="Rest timer">
           <div className="stack">
             <span className="lg-rest-k">REST · NEXT</span>
             <span className="lg-rest-next">{nextUp}</span>
           </div>
           <span className="serif l">{mmss(restLeft)}</span>
-          <button type="button" className="soft" onClick={() => setRestEnd((e) => (e ?? Date.now()) + 30000)}>
+          <button type="button" className="soft" onClick={() => addRest(30)}>
             +30
           </button>
-          <button type="button" className="solid" onClick={() => setRestEnd(null)}>
+          <button type="button" className="solid" onClick={() => setRest(null)}>
             SKIP
           </button>
           <span className="lg-rest-bar" style={{ width: `${restTotal ? Math.min(100, (restLeft / restTotal) * 100) : 0}%` }} />
