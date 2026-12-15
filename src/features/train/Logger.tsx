@@ -1,23 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { exerciseName } from '../../lib/programs'
-import { applyDeload, isPb, MAX_SETS, RPE_CHOICES, type DraftExercise, type DraftSet } from '../../lib/workout'
+import { exerciseBySlug } from '../../lib/exercises'
+import { mmss } from '../../lib/today'
+import { applyDeload, cascadeWeight, isPb, MAX_SETS, prevLabel, removeSet, RPE_CHOICES, schemeLabel, toggleWarmup, type DraftExercise, type DraftSet } from '../../lib/workout'
+import { FocusView } from './FocusView'
 import { useWorkout } from './workoutContext'
 
 const kg = (n: number) => `${Math.round(n * 100) / 100}`
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 /** Full-screen workout logger. Big inputs and buttons for one-handed use between sets. */
-export function Logger() {
+export function Logger({ onHide }: { onHide?: () => void }) {
   const w = useWorkout()
   const [restEnd, setRestEnd] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
+  const [rpeOpen, setRpeOpen] = useState<string | null>(null)
+  const [restTotal, setRestTotal] = useState(0)
+  const [mode, setModeState] = useState<'list' | 'focus'>(() => (localStorage.getItem('trainwise-logger-mode') === 'focus' ? 'focus' : 'list'))
+  const setMode = (m: 'list' | 'focus') => {
+    localStorage.setItem('trainwise-logger-mode', m)
+    setModeState(m)
+  }
+  const focusW = useRef<{ i: number; k: number; w: string } | null>(null)
+
+  // Ticks the session clock and the rest timer.
   useEffect(() => {
-    if (restEnd == null) return
-    const id = setInterval(() => setNow(Date.now()), 500)
+    const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
-  }, [restEnd])
+  }, [])
 
   if (w.saved && !w.draft) {
     const s = w.saved
@@ -94,133 +105,217 @@ export function Logger() {
     setSet(i, k, { done_at: new Date().toISOString() })
     // Carry the weight forward to the next empty set, the usual case.
     const next = d!.exercises[i].sets[k + 1]
-    if (next && !next.done_at && next.weight === '' && s.weight !== '') setSet(i, k + 1, { weight: s.weight })
+    if (next && !next.done_at && next.weight === '' && s.weight !== '' && !s.wu) setSet(i, k + 1, { weight: s.weight })
     const t = Date.now()
     setNow(t)
+    setRestTotal(d!.exercises[i].rest_s)
     setRestEnd(t + d!.exercises[i].rest_s * 1000)
+    if (!s.wu) setRpeOpen(`${i}-${k}`)
   }
 
+  const allSets = d.exercises.reduce((n, ex) => n + ex.sets.length, 0)
   const doneSets = d.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.done_at).length, 0)
+  const elapsed = Math.max(0, Math.floor((now - Date.parse(d.started_at)) / 1000))
+  const clockLong = `${elapsed >= 3600 ? `${Math.floor(elapsed / 3600)}:` : ''}${String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`
+  const nextUp = (() => {
+    for (const ex of d.exercises) {
+      const k = ex.sets.findIndex((s) => !s.done_at)
+      if (k >= 0) return `${exerciseName(ex.exercise_slug)} · ${ex.sets[k].wu ? 'warm-up' : `set ${ex.sets.slice(0, k + 1).filter((s) => !s.wu).length}`}`
+    }
+    return 'All sets done: tap Finish'
+  })()
 
   return (
-    <main className="screen logger">
-      <h1>{d.day_name}</h1>
-      <p className="sub">Started {new Date(d.started_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>
-      {w.notice && <p className="notice">{w.notice}</p>}
-
-      {d.exercises.map((ex, i) => (
-        <section key={`${ex.exercise_slug}-${i}`} className="card exercise" aria-label={exerciseName(ex.exercise_slug)}>
-          <h2>{exerciseName(ex.exercise_slug)}</h2>
-          <p className="rx">
-            {ex.sets.length} × {ex.rep_min}–{ex.rep_max} @ RPE {ex.target_rpe}
-          </p>
-          {ex.last.length > 0 && (
-            <p className="note">
-              Last time: {ex.last.map((s) => `${kg(s.weight_kg)}×${s.reps}${s.rpe != null ? ` @${s.rpe}` : ''}`).join(', ')}
-            </p>
-          )}
-          {ex.suggestion && <p className="note ink">{ex.suggestion.reason}</p>}
-          {ex.deload && (
-            <div className="deload" role="group" aria-label="Lighter week">
-              <p className="note">
-                No new best in your last 3 sessions. A lighter week often gets progress going again: {kg(ex.deload.weight_kg)} kg for {ex.deload.sets} sets.
-              </p>
-              <div className="row-buttons">
-                <button type="button" className="secondary" onClick={() => setEx(i, applyDeload)}>
-                  Take lighter week
-                </button>
-                <button type="button" className="link" onClick={() => setEx(i, (x) => ({ ...x, deload: null }))}>
-                  Skip
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="sets">
-            <div className="set-head" aria-hidden="true">
-              <span>Set</span>
-              <span>kg</span>
-              <span>Reps</span>
-              <span />
-            </div>
-            {ex.sets.map((s, k) => {
-              const label = `${exerciseName(ex.exercise_slug)} set ${k + 1}`
-              return (
-                <div key={k} className={`set${s.done_at ? ' done' : ''}`}>
-                  <div className="set-row">
-                    <span className="set-no">{k + 1}</span>
-                    <input
-                      aria-label={`${label} weight in kg`}
-                      inputMode="decimal"
-                      value={s.weight}
-                      placeholder="kg"
-                      onChange={(e) => setSet(i, k, { weight: e.target.value })}
-                    />
-                    <input aria-label={`${label} reps`} inputMode="numeric" value={s.reps} onChange={(e) => setSet(i, k, { reps: e.target.value })} />
-                    <button type="button" className="check" aria-pressed={Boolean(s.done_at)} aria-label={`${label} done`} onClick={() => toggleDone(i, k)}>
-                      ✓
-                    </button>
-                  </div>
-                  {s.done_at && (
-                    <div className="rpe" role="group" aria-label={`${label} RPE`}>
-                      <span>RPE</span>
-                      {RPE_CHOICES.map((r) => (
-                        <button key={r} type="button" aria-pressed={s.rpe === r} onClick={() => setSet(i, k, { rpe: s.rpe === r ? null : r })}>
-                          {r}
-                        </button>
-                      ))}
-                      {isPb(ex, s) && <strong className="pb">New best</strong>}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          {ex.sets.length < MAX_SETS && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => setEx(i, (x) => ({ ...x, sets: [...x.sets, { ...(x.sets.at(-1) ?? { weight: '', reps: String(x.rep_min) }), rpe: null, done_at: null }] }))}
-            >
-              + Add set
-            </button>
-          )}
-        </section>
-      ))}
-
-      <p className="note">RPE: how hard the set was. 10 = no more reps possible, 8 = about 2 more in the tank.</p>
-
-      <div className="form">
-        <button className="primary" type="button" disabled={doneSets === 0 || w.status === 'saving'} onClick={() => void w.finish()}>
-          {w.status === 'saving' ? 'Saving…' : 'Finish workout'}
-        </button>
-        {confirmDiscard ? (
-          <div className="row-buttons">
-            <button type="button" className="secondary danger" onClick={w.discard}>
-              Yes, discard
-            </button>
-            <button type="button" className="link" onClick={() => setConfirmDiscard(false)}>
-              Keep logging
-            </button>
-          </div>
-        ) : (
-          <button type="button" className="link" onClick={() => setConfirmDiscard(true)}>
-            Discard workout
+    <main className="logger2">
+      <header className="lg-top">
+        {onHide ? (
+          <button type="button" className="lg-back" aria-label="Back to Today" onClick={onHide}>
+            ‹ TODAY
           </button>
+        ) : (
+          <span />
         )}
+        <span className="lg-clock" aria-label="Workout time">
+          {clockLong}
+        </span>
+        <button type="button" className="lg-finish" disabled={doneSets === 0 || w.status === 'saving'} onClick={() => void w.finish()} aria-label="Finish workout">
+          {w.status === 'saving' ? 'Saving…' : 'Finish'}
+        </button>
+      </header>
+      <div className="lg-head">
+        <div className="spread center">
+          <div className="stack">
+            <h1 className="serif m">{d.day_name}</h1>
+            <span className="kicker">
+              {doneSets}/{allSets} SETS · <span className="accent">● SAVED ON PHONE</span>
+            </span>
+          </div>
+          <div className="seg2" role="group" aria-label="Workout view">
+            {(['list', 'focus'] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                {m.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="lg-progress" aria-hidden="true">
+          <span style={{ width: `${allSets ? (doneSets / allSets) * 100 : 0}%` }} />
+        </div>
       </div>
 
-      {restEnd != null && (
-        <div className="rest" role="timer" aria-label="Rest timer">
-          <span>{restLeft > 0 ? `Rest ${clock(restLeft)}` : 'Rest done: next set'}</span>
-          <button type="button" onClick={() => setRestEnd((e) => (e ?? Date.now()) + 30000)}>
-            +30 s
+      {restEnd != null && restLeft > 0 && (
+        <div className="lg-rest" role="timer" aria-label="Rest timer">
+          <div className="stack">
+            <span className="lg-rest-k">REST · NEXT</span>
+            <span className="lg-rest-next">{nextUp}</span>
+          </div>
+          <span className="serif l">{mmss(restLeft)}</span>
+          <button type="button" className="soft" onClick={() => setRestEnd((e) => (e ?? Date.now()) + 30000)}>
+            +30
           </button>
-          <button type="button" onClick={() => setRestEnd(null)}>
-            {restLeft > 0 ? 'Skip' : 'Close'}
+          <button type="button" className="solid" onClick={() => setRestEnd(null)}>
+            SKIP
           </button>
+          <span className="lg-rest-bar" style={{ width: `${restTotal ? Math.min(100, (restLeft / restTotal) * 100) : 0}%` }} />
         </div>
       )}
+
+      {mode === 'focus' && <FocusView draft={d} setEx={setEx} setSet={setSet} toggleDone={toggleDone} finish={() => void w.finish()} />}
+
+      {mode === 'list' && <div className="lg-list">
+        {w.notice && <p className="notice">{w.notice}</p>}
+        {d.exercises.map((ex, i) => {
+          const name = exerciseName(ex.exercise_slug)
+          const bw = (exerciseBySlug(ex.exercise_slug)?.needs.length ?? 1) === 0
+          let n = 0
+          return (
+            <section key={`${ex.exercise_slug}-${i}`} className="lg-ex" aria-label={name}>
+              <div className="spread">
+                <span className="lg-name">
+                  <span className="ink3">{String(i + 1).padStart(2, '0')}</span> {name}
+                </span>
+                <span className="kicker nowrap">
+                  {schemeLabel(ex)} · {mmss(ex.rest_s)}
+                </span>
+              </div>
+              {ex.suggestion && <span className="lg-sug">{ex.suggestion.reason}</span>}
+              {ex.deload && (
+                <div className="lg-deload" role="group" aria-label="Lighter week">
+                  <span>
+                    No new best in 3 sessions. Lighter week: {kg(ex.deload.weight_kg)} kg × {ex.deload.sets} sets.
+                  </span>
+                  <button type="button" onClick={() => setEx(i, applyDeload)}>
+                    Take it
+                  </button>
+                  <button type="button" onClick={() => setEx(i, (x) => ({ ...x, deload: null }))}>
+                    Skip
+                  </button>
+                </div>
+              )}
+              <div className="lg-grid lg-label" aria-hidden="true">
+                <span className="c">SET</span>
+                <span>PREV</span>
+                <span className="c">{bw ? '+KG' : 'KG'}</span>
+                <span className="c">REPS</span>
+                <span />
+                <span />
+              </div>
+              {ex.sets.map((s, k) => {
+                const no = s.wu ? 'W' : String(++n)
+                const label = `${name} ${s.wu ? 'warm-up set' : `set ${no}`}`
+                const key = `${i}-${k}`
+                const showRpe = Boolean(s.done_at) && !s.wu && (rpeOpen === key || s.rpe == null)
+                return (
+                  <div key={k} className={`lg-set${s.done_at ? ' done' : ''}`}>
+                    <div className="lg-grid">
+                      <button type="button" className={s.wu ? 'lg-no wu' : 'lg-no'} aria-pressed={Boolean(s.wu)} aria-label={`${label}: warm-up`} onClick={() => setEx(i, (x) => toggleWarmup(x, k))}>
+                        {no}
+                      </button>
+                      <span className="lg-prev">{prevLabel(ex, k)}</span>
+                      <input
+                        aria-label={`${label} weight in kg`}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={s.weight}
+                        placeholder={bw ? 'BW' : ''}
+                        onFocus={() => (focusW.current = { i, k, w: s.weight })}
+                        onBlur={(e) => {
+                          const f = focusW.current
+                          focusW.current = null
+                          if (f && f.i === i && f.k === k) setEx(i, (x) => cascadeWeight(x, k, f.w, e.target.value))
+                        }}
+                        onChange={(e) => setSet(i, k, { weight: e.target.value.replace(',', '.') })}
+                      />
+                      <input aria-label={`${label} reps`} inputMode="numeric" autoComplete="off" value={s.reps} onChange={(e) => setSet(i, k, { reps: e.target.value })} />
+                      <button type="button" className="lg-check" aria-pressed={Boolean(s.done_at)} aria-label={`${label} done`} onClick={() => toggleDone(i, k)}>
+                        ✓
+                      </button>
+                      <button type="button" className="lg-del" aria-label={`Delete ${label}`} disabled={ex.sets.length <= 1} onClick={() => setEx(i, (x) => removeSet(x, k))}>
+                        ✕
+                      </button>
+                    </div>
+                    {s.done_at && !s.wu && !showRpe && (
+                      <button type="button" className="lg-rpe-tag" onClick={() => setRpeOpen(key)} aria-label={`${label} RPE ${s.rpe}, change`}>
+                        RPE {s.rpe}
+                        {isPb(ex, s) && <strong className="pb"> · New best</strong>}
+                      </button>
+                    )}
+                    {showRpe && (
+                      <div className="lg-rpe" role="group" aria-label={`${label} RPE`}>
+                        <span>RPE</span>
+                        {RPE_CHOICES.map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            aria-pressed={s.rpe === r}
+                            onClick={() => {
+                              setSet(i, k, { rpe: s.rpe === r ? null : r })
+                              setRpeOpen(null)
+                            }}
+                          >
+                            {r}
+                          </button>
+                        ))}
+                        {isPb(ex, s) && <strong className="pb">New best</strong>}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+              {ex.sets.length < MAX_SETS && (
+                <button
+                  type="button"
+                  className="lg-add"
+                  onClick={() => setEx(i, (x) => ({ ...x, sets: [...x.sets, { ...(x.sets.filter((q) => !q.wu).at(-1) ?? { weight: '', reps: String(x.rep_min) }), rpe: null, done_at: null, wu: false }] }))}
+                >
+                  + SET
+                </button>
+              )}
+            </section>
+          )
+        })}
+
+        <div className="lg-foot">
+          <span className="hint">
+            Tap a set number to mark it as a warm-up (W): it keeps its own weight and doesn't count for progress or weekly sets. ✕ deletes a set. RPE is how hard
+            the set was: 10 = no more reps, 8 = about 2 more.
+          </span>
+          {confirmDiscard ? (
+            <div className="row-buttons">
+              <button type="button" className="secondary danger" onClick={w.discard}>
+                Yes, discard
+              </button>
+              <button type="button" className="link" onClick={() => setConfirmDiscard(false)}>
+                Keep logging
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="lg-discard" onClick={() => setConfirmDiscard(true)}>
+              DISCARD WORKOUT
+            </button>
+          )}
+        </div>
+      </div>}
     </main>
   )
 }
