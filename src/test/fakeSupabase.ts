@@ -5,12 +5,12 @@ type Row = Record<string, unknown>
 
 /**
  * Minimal stand-in for a Supabase client: auth plus an in-memory table store that supports the query-builder calls
- * the app uses (select, eq, not, order, limit, maybeSingle, update, insert). Password "correct-horse" is the only
- * valid one.
+ * the app uses (select, eq, in, not, order, limit, maybeSingle, update, insert, upsert). Password "correct-horse" is the
+ * only valid one. Add a table name to `offline` to make every call on it fail, like a dropped connection.
  */
 export function fakeSupabase(initial: Session | null = null, opts: { confirmEmail?: boolean; tables?: Record<string, Row[]> } = {}) {
   let session = initial
-  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], programs: [], program_days: [], program_exercises: [], ...structuredClone(opts.tables ?? {}) }
+  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], programs: [], program_days: [], program_exercises: [], workout_sessions: [], set_logs: [], ...structuredClone(opts.tables ?? {}) }
   const listeners = new Set<(e: string, s: Session | null) => void>()
   const emit = (e: string) => listeners.forEach((l) => l(e, session))
   const login = (email: string) => {
@@ -42,8 +42,9 @@ export function fakeSupabase(initial: Session | null = null, opts: { confirmEmai
     }),
   }
 
-  const from = vi.fn((table: string) => new Query(tables, table))
-  return { client: { auth, from } as unknown as SupabaseClient, auth, from, tables }
+  const offline = new Set<string>()
+  const from = vi.fn((table: string) => new Query(tables, table, offline))
+  return { client: { auth, from } as unknown as SupabaseClient, auth, from, tables, offline }
 }
 
 export function blankProfile(id: string): Row {
@@ -54,7 +55,9 @@ export function blankProfile(id: string): Row {
   }
 }
 
-class Query implements PromiseLike<{ data: unknown; error: null }> {
+type Result = { data: unknown; error: { message: string } | null }
+
+class Query implements PromiseLike<Result> {
   private filters: ((r: Row) => boolean)[] = []
   private sort?: { col: string; asc: boolean }
   private max?: number
@@ -64,10 +67,14 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
 
   private tables: Record<string, Row[]>
   private table: string
+  private offline: Set<string>
+  private pending: Row[] = []
+  private conflict?: string[]
 
-  constructor(tables: Record<string, Row[]>, table: string) {
+  constructor(tables: Record<string, Row[]>, table: string, offline: Set<string>) {
     this.tables = tables
     this.table = table
+    this.offline = offline
   }
 
   select() { return this }
@@ -80,15 +87,27 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
   update(patch: Row) { this.op = 'update'; this.patch = patch; return this }
   insert(rows: Row | Row[]) {
     this.op = 'insert'
-    const now = new Date().toISOString()
-    for (const row of Array.isArray(rows) ? rows : [rows])
-      this.tables[this.table].push({ id: crypto.randomUUID(), measured_at: now, effective_from: now, started_at: now, active: true, ...row })
+    this.pending = Array.isArray(rows) ? rows : [rows]
+    return this
+  }
+  /** Only the ignoreDuplicates form is supported: rows matching an existing one on the conflict columns are skipped. */
+  upsert(rows: Row | Row[], o: { onConflict?: string; ignoreDuplicates?: boolean } = {}) {
+    this.insert(rows)
+    this.conflict = (o.onConflict ?? 'id').split(',')
     return this
   }
 
   private run() {
     const rows = this.tables[this.table]
-    if (this.op === 'insert') return null
+    if (this.op === 'insert') {
+      const now = new Date().toISOString()
+      for (const row of this.pending) {
+        const cols = this.conflict
+        if (cols && rows.some((r) => cols.every((c) => r[c] === row[c]))) continue
+        rows.push({ id: crypto.randomUUID(), measured_at: now, effective_from: now, started_at: now, active: true, ...row })
+      }
+      return null
+    }
     let hit = rows.filter((r) => this.filters.every((f) => f(r)))
     if (this.op === 'update') {
       hit.forEach((r) => Object.assign(r, this.patch))
@@ -102,7 +121,8 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
     return this.single ? (hit[0] ? { ...hit[0] } : null) : hit.map((r) => ({ ...r }))
   }
 
-  then<A, B>(ok?: ((v: { data: unknown; error: null }) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null) {
-    return Promise.resolve({ data: this.run(), error: null as null }).then(ok, fail)
+  then<A, B>(ok?: ((v: Result) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null) {
+    const r: Result = this.offline.has(this.table) ? { data: null, error: { message: 'Failed to fetch' } } : { data: this.run(), error: null }
+    return Promise.resolve(r).then(ok, fail)
   }
 }

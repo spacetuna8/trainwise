@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlannedProgram } from '../../lib/programs'
+import type { PlannedDay } from '../../lib/workout'
 
 export type ProgramExercise = {
   id: string
@@ -77,4 +78,14 @@ export async function startProgram(client: SupabaseClient, userId: string, plan:
 
   fail(await client.from('programs').update({ active: false }).eq('active', true))
   fail(await client.from('programs').update({ active: true }).eq('id', programId))
+}
+
+/** A saved program day in the shape the workout logger starts from. */
+export function toPlannedDay(day: ProgramDay): PlannedDay {
+  return {
+    id: day.id,
+    position: day.position,
+    name: day.name,
+    exercises: day.exercises.map(({ exercise_slug, sets, rep_min, rep_max, target_rpe, rest_s }) => ({ exercise_slug, sets, rep_min, rep_max, target_rpe, rest_s })),
+  }
 }

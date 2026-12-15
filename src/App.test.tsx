@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import { blankProfile, fakeSupabase } from './test/fakeSupabase'
@@ -175,4 +175,91 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
     expect(screen.getByRole('region', { name: "Today's workout" })).toHaveTextContent(/Upper|Lower|Rest day/)
   })
+
+  const ex = (id: string, day: string, position: number, slug: string) => ({
+    id, user_id: 'u1', program_day_id: day, position, exercise_slug: slug, sets: 2, rep_min: 8, rep_max: 12, target_rpe: 8, rest_s: 90,
+  })
+  const withProgram = {
+    ...onboarded,
+    programs: [{ id: 'p1', user_id: 'u1', name: 'My routine', template_key: 'ppl-shoulder-abs', schedule: 'rotation', active: true, started_at: '2026-12-01T00:00:00Z' }],
+    program_days: [
+      { id: 'd1', user_id: 'u1', program_id: 'p1', position: 0, name: 'Push', weekday: null },
+      { id: 'd2', user_id: 'u1', program_id: 'p1', position: 1, name: 'Pull', weekday: null },
+    ],
+    program_exercises: [ex('e1', 'd1', 0, 'bench-press'), ex('e2', 'd2', 0, 'lat-pulldown')],
+    // Last session: Push, so Pull is next. Lat pulldown 50 kg × 12 × 2 last time, so the suggestion goes up.
+    workout_sessions: [{ id: 's0', user_id: 'u1', program_id: 'p1', program_day_id: 'd1', day_name: 'Push', day_position: 0, started_at: '2026-12-12T16:00:00Z' }],
+    set_logs: [
+      { id: 'l1', user_id: 'u1', session_id: 'sx', exercise_slug: 'lat-pulldown', set_no: 1, weight_kg: '50.00', reps: 12, rpe: '8.0', is_warmup: false, logged_at: '2026-12-10T16:00:00Z' },
+      { id: 'l2', user_id: 'u1', session_id: 'sx', exercise_slug: 'lat-pulldown', set_no: 2, weight_kg: '50.00', reps: 12, rpe: '8.0', is_warmup: false, logged_at: '2026-12-10T16:05:00Z' },
+    ],
+  }
+
+  it('logs a workout with RPE, suggests the next weight and advances the rotation', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
+    render(<App client={client} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Train' }))
+    const pull = screen.getByRole('region', { name: 'Day 2 Pull' })
+    expect(within(screen.getByRole('region', { name: 'Recent workouts' })).getByText('Push')).toBeInTheDocument()
+    fireEvent.click(within(pull).getByRole('button', { name: 'Start Pull' }))
+
+    const card = await screen.findByRole('region', { name: 'Lat Pulldown' })
+    expect(card).toHaveTextContent('Last time: 50×12 @8, 50×12 @8')
+    expect(card).toHaveTextContent(/go up to 52.5 kg/)
+    expect(within(card).getByLabelText('Lat Pulldown set 1 weight in kg')).toHaveValue('52.5')
+
+    expect(within(card).getByLabelText('Lat Pulldown set 1 reps')).toHaveValue('8') // back to the bottom of the range
+    fireEvent.change(within(card).getByLabelText('Lat Pulldown set 1 reps'), { target: { value: '11' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 1 done' }))
+    expect(screen.getByRole('timer', { name: 'Rest timer' })).toHaveTextContent(/Rest 1:3\d|Rest 1:29/)
+    fireEvent.click(within(within(card).getByRole('group', { name: 'Lat Pulldown set 1 RPE' })).getByRole('button', { name: '8.5' }))
+    expect(card).toHaveTextContent('New best')
+    fireEvent.change(within(card).getByLabelText('Lat Pulldown set 2 reps'), { target: { value: '9' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 2 done' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Workout summary' })).toHaveTextContent(/Sets2/)
+
+    const session = tables.workout_sessions.find((s) => s.id !== 's0')!
+    expect(session).toMatchObject({ program_id: 'p1', program_day_id: 'd2', day_name: 'Pull', day_position: 1 })
+    const sets = tables.set_logs.filter((l) => l.session_id === session.id)
+    expect(sets.map((l) => [l.set_no, l.weight_kg, l.reps, l.rpe])).toEqual([[1, 52.5, 11, 8.5], [2, 52.5, 9, null]])
+    expect(localStorage.length).toBe(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Train' }))
+    // Pull done, so the rotation wraps back to Push.
+    expect(screen.getByRole('region', { name: 'Day 1 Push' })).toHaveClass('today')
+  })
+
+  it('keeps the workout on the phone when offline and saves it once, when back online', async () => {
+    const { client, tables, offline } = fakeSupabase(signedIn, { tables: withProgram })
+    const first = render(<App client={client} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Train' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Day 1 Push' })).getByRole('button', { name: 'Start Push' }))
+    const card = await screen.findByRole('region', { name: 'Bench Press' })
+    fireEvent.change(within(card).getByLabelText('Bench Press set 1 weight in kg'), { target: { value: '60' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Bench Press set 1 done' }))
+
+    // Closing the app mid-workout keeps it.
+    first.unmount()
+    render(<App client={client} />)
+    const again = await screen.findByRole('region', { name: 'Bench Press' })
+    expect(within(again).getByLabelText('Bench Press set 1 weight in kg')).toHaveValue('60')
+
+    offline.add('workout_sessions')
+    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/safe on this phone/)
+    expect(tables.workout_sessions).toHaveLength(1)
+
+    offline.delete('workout_sessions')
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(tables.workout_sessions).toHaveLength(2)
+    expect(tables.set_logs.filter((l) => l.exercise_slug === 'bench-press')).toHaveLength(1)
+  })
 })
+

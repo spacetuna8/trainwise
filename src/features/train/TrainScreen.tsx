@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import { PROGRAM_OPTIONS } from '../../lib/programs'
 import { useProfile } from '../profile/context'
+import { nextDayIndex } from '../../lib/workout'
+import { toPlannedDay } from './api'
 import { DayCard } from './DayCard'
+import { useWorkout } from './workoutContext'
 
 export function TrainScreen() {
-  const { profile: p, program, startProgram } = useProfile()
+  const { profile: p, program, startProgram, recentSessions } = useProfile()
+  const workout = useWorkout()
   const [previewing, setPreviewing] = useState(false)
   const [choice, setChoice] = useState(PROGRAM_OPTIONS[0].key)
   const [busy, setBusy] = useState(false)
@@ -86,6 +90,7 @@ export function TrainScreen() {
       </>
     )
 
+  const nextIndex = nextDayIndex(program.days.length, program.id, recentSessions)
   return (
     <>
       <h1>Train</h1>
@@ -94,8 +99,31 @@ export function TrainScreen() {
         {program.schedule === 'rotation' ? ' · in rotation' : ''}
       </p>
       {program.days.map((d, i) => (
-        <DayCard key={d.id} day={d} index={i} highlight={program.schedule === 'weekly' && d.weekday === today} />
+        <DayCard
+          key={d.id}
+          day={d}
+          index={i}
+          highlight={program.schedule === 'weekly' ? d.weekday === today : i === nextIndex}
+          onStart={() => void workout.start(toPlannedDay(d))}
+          startLabel={`Start ${d.name}`}
+          busy={workout.status === 'starting'}
+        />
       ))}
+      <section className="card" aria-label="Recent workouts">
+        <h2>Recent workouts</h2>
+        {recentSessions.length === 0 ? (
+          <p>No workouts logged yet. Start one above.</p>
+        ) : (
+          <ul className="recent">
+            {recentSessions.slice(0, 5).map((s) => (
+              <li key={s.id}>
+                {s.day_name}
+                <span>{new Date(s.started_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: p?.time_zone || undefined })}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div className="form">
         <button className="secondary" type="button" onClick={() => setPreviewing(true)}>
           Change program

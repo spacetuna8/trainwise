@@ -2,16 +2,19 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { toProfileUpdate, type OnboardingInput, type Profile } from '../../lib/profile'
 import { computeTargets, pickTargets, targetsChanged, type Targets } from '../../lib/targets'
 import { loadActiveProgram, type ActiveProgram } from '../train/api'
+import { loadRecentSessions, type RecentSession } from '../train/workoutApi'
 
 export type ProfileData = {
   profile: Profile | null
   latestWeightKg: number | null
   targets: Targets | null
   program: ActiveProgram | null
+  /** Newest first. */
+  recentSessions: RecentSession[]
 }
 
 export async function loadProfile(client: SupabaseClient, userId: string): Promise<ProfileData> {
-  const [p, w, t, program] = await Promise.all([
+  const [p, w, t, program, recentSessions] = await Promise.all([
     client.from('profiles').select('*').eq('id', userId).maybeSingle(),
     client
       .from('body_measurements')
@@ -27,11 +30,12 @@ export async function loadProfile(client: SupabaseClient, userId: string): Promi
       .limit(1)
       .maybeSingle(),
     loadActiveProgram(client),
+    loadRecentSessions(client),
   ])
   for (const r of [p, w, t]) if (r.error) throw new Error(r.error.message)
   const weight = w.data?.weight_kg
   const targets = t.data ? (Object.fromEntries(Object.entries(t.data).map(([k, v]) => [k, Number(v)])) as Targets) : null
-  return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight), targets, program }
+  return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight), targets, program, recentSessions }
 }
 
 /**
