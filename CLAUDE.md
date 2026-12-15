@@ -1,6 +1,6 @@
 # Trainwise
 
-Personal fitness coach app: an installable web app (PWA) built with Vite, React 19 and TypeScript. Supabase (auth, Postgres, storage, edge functions) arrives in step 2.
+Personal fitness coach app: an installable web app (PWA) built with Vite, React 19 and TypeScript. Supabase (auth, Postgres, storage, edge functions) is the backend: project ref `dpxkkgtqfxzrgujndewa`.
 
 ## Hard rules
 
@@ -14,7 +14,14 @@ Personal fitness coach app: an installable web app (PWA) built with Vite, React 
 - `src/App.tsx`: app shell and tab bar.
 - `src/features/`: one folder or file per feature area (screens, tabs).
 - `src/lib/`: pure logic (formulas, units). Every function here has unit tests next to it (`*.test.ts`).
+- `src/features/auth/`: email + password sign-in (`AuthProvider`, `useAuth`).
+- `src/lib/supabase.ts`: the single Supabase client, configured from `.env.local` (see `.env.example`).
+- `supabase/migrations/`: SQL migrations. Every user-owned table has RLS on and own-rows-only policies (see `supabase/README.md`).
 - `src/index.css`: design tokens (CSS variables) and base styles. Use the variables, not raw colours.
+
+## Testing
+
+- Components get a fake Supabase client (`src/test/fakeSupabase.ts`) through `<App client={...} />`; tests never call the real project.
 
 ## Commands
 
