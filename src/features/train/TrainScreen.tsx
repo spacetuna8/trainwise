@@ -1,19 +1,22 @@
 import { useMemo, useState } from 'react'
 import { PROGRAM_OPTIONS } from '../../lib/programs'
 import { useProfile } from '../profile/context'
-import { nextDayIndex } from '../../lib/workout'
+import { agoLabel, dayKey, previewRows } from '../../lib/today'
+import { nextDay } from './nextDay'
+import { weekdayName } from './weekday'
 import { toPlannedDay } from './api'
 import { DayCard } from './DayCard'
 import { useWorkout } from './workoutContext'
 
 export function TrainScreen() {
-  const { profile: p, program, startProgram, recentSessions } = useProfile()
+  const { profile: p, program, startProgram, recentSessions, training, moveDayUp } = useProfile()
   const workout = useWorkout()
   const [previewing, setPreviewing] = useState(false)
   const [choice, setChoice] = useState(PROGRAM_OPTIONS[0].key)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [today] = useState(() => new Date().getDay())
+  const [now] = useState(() => new Date())
+  const today = now.getDay()
 
   const ready = Boolean(p?.experience && p.session_minutes && p.training_weekdays.length > 0)
   const plan = useMemo(() => {
@@ -38,7 +41,7 @@ export function TrainScreen() {
   if (!ready && !program)
     return (
       <>
-        <h1>Train</h1>
+        <h1>Routines</h1>
         <p className="sub">Finish your profile to get a program.</p>
       </>
     )
@@ -90,45 +93,81 @@ export function TrainScreen() {
       </>
     )
 
-  const nextIndex = nextDayIndex(program.days.length, program.id, recentSessions)
+  const tz = p?.time_zone || 'Europe/Zurich'
+  const todayKey = dayKey(now, tz)
+  const nextIndex = nextDay(program, recentSessions, today)
+  const rotation = program.schedule === 'rotation'
+  const lastOf = (dayId: string) => {
+    const s = recentSessions.find((x) => x.program_day_id === dayId)
+    return s ? dayKey(s.started_at, tz) : null
+  }
+  async function moveUp(i: number) {
+    setError(null)
+    try {
+      await moveDayUp(i)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   return (
     <>
-      <h1>Train</h1>
-      <p className="sub">
-        {program.name} · since {new Date(program.started_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-        {program.schedule === 'rotation' ? ' · in rotation' : ''}
-      </p>
-      {program.days.map((d, i) => (
-        <DayCard
-          key={d.id}
-          day={d}
-          index={i}
-          highlight={program.schedule === 'weekly' ? d.weekday === today : i === nextIndex}
-          onStart={() => void workout.start(toPlannedDay(d))}
-          startLabel={`Start ${d.name}`}
-          busy={workout.status === 'starting'}
-        />
-      ))}
-      <section className="card" aria-label="Recent workouts">
-        <h2>Recent workouts</h2>
-        {recentSessions.length === 0 ? (
-          <p>No workouts logged yet. Start one above.</p>
-        ) : (
-          <ul className="recent">
-            {recentSessions.slice(0, 5).map((s) => (
-              <li key={s.id}>
-                {s.day_name}
-                <span>{new Date(s.started_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: p?.time_zone || undefined })}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <div className="form">
-        <button className="secondary" type="button" onClick={() => setPreviewing(true)}>
+      <div className="routines-head">
+        <h1 className="serif l">Routines</h1>
+        <button type="button" className="pill-outline" onClick={() => setPreviewing(true)}>
           Change program
         </button>
       </div>
+      <p className="hint">{rotation ? 'Rotation goes top to bottom. Use ↑ to reorder.' : 'Each day is on its own weekday.'}</p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {program.days.map((d, i) => {
+        const isNext = i === nextIndex
+        const rows = previewRows(d.exercises, training.history)
+        const sets = d.exercises.reduce((n, e) => n + e.sets, 0)
+        return (
+          <section key={d.id} className="routine" aria-label={d.name}>
+            <div className="routine-top">
+              <div className="stack">
+                <div className="title-row">
+                  <span className="serif m">{d.name}</span>
+                  {isNext && <span className="badge">NEXT</span>}
+                </div>
+                <span className="kicker ink3">
+                  {d.weekday != null && !rotation ? `${weekdayName(d.weekday).toUpperCase()} · ` : ''}
+                  {d.exercises.length} EXERCISE{d.exercises.length === 1 ? '' : 'S'} · {sets} SET{sets === 1 ? '' : 'S'} · LAST {agoLabel(lastOf(d.id), todayKey)}
+                </span>
+              </div>
+              {rotation && i > 0 && (
+                <button type="button" className="round" aria-label={`Move ${d.name} up`} onClick={() => void moveUp(i)}>
+                  ↑
+                </button>
+              )}
+            </div>
+            <div className="rows3 tight">
+              {rows.map((r) => (
+                <div key={r.slug} className="row">
+                  <span>{r.name}</span>
+                  <span className="ink2">{r.scheme}</span>
+                  <span className="ink3">{r.rest}</span>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={isNext ? 'start-btn next' : 'start-btn'}
+              disabled={workout.status === 'starting'}
+              onClick={() => void workout.start(toPlannedDay(d))}
+              aria-label={`Start ${d.name}`}
+            >
+              Start
+            </button>
+          </section>
+        )
+      })}
     </>
   )
 }
