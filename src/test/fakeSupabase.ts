@@ -10,7 +10,7 @@ type Row = Record<string, unknown>
  */
 export function fakeSupabase(initial: Session | null = null, opts: { confirmEmail?: boolean; tables?: Record<string, Row[]> } = {}) {
   let session = initial
-  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], ...structuredClone(opts.tables ?? {}) }
+  const tables: Record<string, Row[]> = { profiles: [], body_measurements: [], targets: [], programs: [], program_days: [], program_exercises: [], ...structuredClone(opts.tables ?? {}) }
   const listeners = new Set<(e: string, s: Session | null) => void>()
   const emit = (e: string) => listeners.forEach((l) => l(e, session))
   const login = (email: string) => {
@@ -72,15 +72,17 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
 
   select() { return this }
   eq(col: string, v: unknown) { this.filters.push((r) => r[col] === v); return this }
+  in(col: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[col])); return this }
   not(col: string, _op: string, v: unknown) { this.filters.push((r) => r[col] !== v && r[col] !== undefined); return this }
   order(col: string, o?: { ascending?: boolean }) { this.sort = { col, asc: o?.ascending ?? true }; return this }
   limit(n: number) { this.max = n; return this }
   maybeSingle() { this.single = true; return this }
   update(patch: Row) { this.op = 'update'; this.patch = patch; return this }
-  insert(row: Row) {
+  insert(rows: Row | Row[]) {
     this.op = 'insert'
     const now = new Date().toISOString()
-    this.tables[this.table].push({ id: crypto.randomUUID(), measured_at: now, effective_from: now, ...row })
+    for (const row of Array.isArray(rows) ? rows : [rows])
+      this.tables[this.table].push({ id: crypto.randomUUID(), measured_at: now, effective_from: now, started_at: now, active: true, ...row })
     return this
   }
 

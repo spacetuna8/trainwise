@@ -126,3 +126,13 @@ code { font-size: 0.9em; color: var(--ink-2); }
 .bar { height: 6px; border-radius: var(--r-pill); background: var(--line-strong); overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--accent); border-radius: var(--r-pill); }
 .targets .extras, .note { font-size: 13px; color: var(--ink-3); margin-top: 10px; }
+
+/* Program */
+.day.today { border-color: var(--accent); }
+.day h2 { display: flex; justify-content: space-between; gap: 8px; }
+.day .mins { color: var(--ink-3); text-transform: none; letter-spacing: 0; font-weight: 500; }
+.exlist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.exlist li { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); }
+.exlist .rx { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+.card p.ink { color: var(--ink); }
+.picker { margin-bottom: 16px; }

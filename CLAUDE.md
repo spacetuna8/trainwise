@@ -16,6 +16,8 @@ Personal fitness coach app: an installable web app (PWA) built with Vite, React 
 - `src/lib/`: pure logic (formulas, units). Every function here has unit tests next to it (`*.test.ts`).
 - `src/features/auth/`: email + password sign-in (`AuthProvider`, `useAuth`).
 - `src/features/profile/`: profile loading (`ProfileGate`, `useProfile`) and the onboarding flow. Validation lives in `src/lib/profile.ts`.
+- `src/features/targets/`, `src/features/train/`: targets card and explanation; program builder screen, day cards, today's workout.
+- `src/lib/exercises.ts`: exercise library (stable slugs, equipment needs, preference order per movement pattern). `src/lib/programs.ts`: split selection, prescriptions, trimming to session length. Templates live in code; starting a program copies it into the database.
 - `src/lib/supabase.ts`: the single Supabase client, configured from `.env.local` (see `.env.example`).
 - `supabase/migrations/`: SQL migrations. Every user-owned table has RLS on and own-rows-only policies (see `supabase/README.md`).
 - `src/index.css`: design tokens (CSS variables) and base styles. Use the variables, not raw colours.
