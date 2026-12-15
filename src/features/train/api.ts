@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlannedProgram } from '../../lib/programs'
+import type { EditDay } from '../../lib/routineEdit'
 import type { PlannedDay } from '../../lib/workout'
 
 export type ProgramExercise = {
@@ -104,4 +105,30 @@ export async function moveDayUp(client: SupabaseClient, program: ActiveProgram, 
   fail(await client.from('program_days').update({ position: free }).eq('id', a.id))
   fail(await client.from('program_days').update({ position: a.position }).eq('id', b.id))
   fail(await client.from('program_days').update({ position: b.position }).eq('id', a.id))
+}
+
+/**
+ * Saves one routine: a new day goes at the end of the program; an existing day gets its name and exercise list
+ * replaced. Exercises are stored by library slug, so past sets and suggestions stay linked.
+ */
+export async function saveDay(client: SupabaseClient, userId: string, program: ActiveProgram, day: EditDay): Promise<void> {
+  let dayId = day.id
+  if (dayId) {
+    fail(await client.from('program_days').update({ name: day.name.trim() }).eq('id', dayId))
+    fail(await client.from('program_exercises').delete().eq('program_day_id', dayId))
+  } else {
+    const position = Math.max(-1, ...program.days.map((d) => d.position)) + 1
+    if (position > 13) throw new Error('A program can have up to 14 routines.')
+    dayId = crypto.randomUUID()
+    fail(await client.from('program_days').insert({ id: dayId, user_id: userId, program_id: program.id, position, name: day.name.trim(), weekday: null }))
+  }
+  const rows = day.exercises.map((e, position) => ({ user_id: userId, program_day_id: dayId, position, ...e }))
+  if (rows.length) fail(await client.from('program_exercises').insert(rows))
+}
+
+/** Deletes a routine (its exercises go with it) and closes the gap in positions. Past workouts stay. */
+export async function deleteDay(client: SupabaseClient, program: ActiveProgram, dayId: string): Promise<void> {
+  fail(await client.from('program_days').delete().eq('id', dayId))
+  const rest = program.days.filter((d) => d.id !== dayId).sort((a, b) => a.position - b.position)
+  for (const [i, d] of rest.entries()) if (d.position !== i) fail(await client.from('program_days').update({ position: i }).eq('id', d.id))
 }

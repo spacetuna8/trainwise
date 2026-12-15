@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { agoLabel, dayKey, lastFourWeeks, previewRows, setsPerMuscle, weekStreak } from '../lib/today'
+import { useMemo, useRef, useState } from 'react'
+import { weighInDue, agoLabel, dayKey, lastFourWeeks, previewRows, setsPerMuscle, weekStreak } from '../lib/today'
 import { parseWeight } from '../lib/workout'
 import { useProfile } from './profile/context'
 import { TargetsCard } from './targets/TargetsCard'
@@ -7,6 +7,7 @@ import { toPlannedDay } from './train/api'
 import { nextDay, tagOf } from './train/nextDay'
 import { useWorkout } from './train/workoutContext'
 
+const SNOOZE_KEY = 'trainwise-weigh-snooze'
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** Today, laid out like GymTracker: next session, week goal, last 4 weeks, bodyweight, sets per muscle. */
@@ -34,9 +35,37 @@ export function TodayScreen({ onOpenRoutines, onResume }: { onOpenRoutines: () =
   const restDay = program?.schedule === 'rotation' && !(profile?.training_weekdays ?? []).includes(weekday)
   const kicker = program?.schedule === 'weekly' ? (next?.weekday === weekday ? 'TODAY' : 'NEXT UP') : restDay ? 'NEXT IN ROTATION · REST DAY' : 'NEXT IN ROTATION'
 
+  const lastWeigh = training.weights.at(-1)
+  const lastWeighDay = lastWeigh ? dayKey(lastWeigh.measured_at, tz) : null
+  const [snoozed, setSnoozed] = useState(() => localStorage.getItem(SNOOZE_KEY) === today)
+  const bwInput = useRef<HTMLInputElement>(null)
+  const showWeigh = !snoozed && weighInDue(lastWeighDay, today)
+
   return (
     <>
       <h1 className="sr-only">Today</h1>
+      {showWeigh && (
+        <section className="reminder" aria-label="Reminder">
+          <span className="rdot" aria-hidden="true" />
+          <div className="stack">
+            <span className="r-title">Weekly weigh-in</span>
+            <span className="r-sub">{lastWeigh ? `Last ${agoLabel(lastWeighDay, today).toLowerCase()} · ${lastWeigh.weight_kg} kg` : 'No weigh-ins yet'}</span>
+          </div>
+          <button type="button" className="r-cta" onClick={() => bwInput.current?.focus()}>
+            Log
+          </button>
+          <button
+            type="button"
+            className="r-later"
+            onClick={() => {
+              localStorage.setItem(SNOOZE_KEY, today)
+              setSnoozed(true)
+            }}
+          >
+            Later
+          </button>
+        </section>
+      )}
       {draft && (
         <section className="block hero active" aria-label="Workout in progress">
           <span className="kicker accent">● IN PROGRESS</span>
@@ -132,7 +161,7 @@ export function TodayScreen({ onOpenRoutines, onResume }: { onOpenRoutines: () =
           </div>
           <span className="kicker ink">{plural(heat.filter((c) => c.trained).length, 'TRAINING DAY', 'TRAINING DAYS')}</span>
         </section>
-        <Bodyweight weights={training.weights} onLog={logWeight} />
+        <Bodyweight weights={training.weights} onLog={logWeight} inputRef={bwInput} />
       </div>
 
       <section className="block muscles" aria-label="Sets per muscle">
@@ -162,7 +191,7 @@ export function TodayScreen({ onOpenRoutines, onResume }: { onOpenRoutines: () =
   )
 }
 
-function Bodyweight({ weights, onLog }: { weights: { weight_kg: number }[]; onLog: (kg: number) => Promise<void> }) {
+function Bodyweight({ weights, onLog, inputRef }: { weights: { weight_kg: number }[]; onLog: (kg: number) => Promise<void>; inputRef: React.Ref<HTMLInputElement> }) {
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -194,6 +223,7 @@ function Bodyweight({ weights, onLog }: { weights: { weight_kg: number }[]; onLo
       </svg>
       <div className="bw-log">
         <input
+          ref={inputRef}
           aria-label="Bodyweight in kg"
           inputMode="decimal"
           autoComplete="off"

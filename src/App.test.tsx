@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import { blankProfile, fakeSupabase } from './test/fakeSupabase'
@@ -221,8 +221,11 @@ describe('App', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 2 done' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Workout summary' })).toHaveTextContent(/Sets2/)
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Workout summary' })).toHaveTextContent(/SETS2/)
+    expect(screen.getByText('▲ Lat Pulldown')).toBeInTheDocument()
+    expect(screen.getByText('52.5×11 @8.5, 52.5×9')).toBeInTheDocument()
+    expect(screen.getByText(/of 3 this week/)).toBeInTheDocument()
 
     const session = tables.workout_sessions.find((s) => s.id !== 's0')!
     expect(session).toMatchObject({ program_id: 'p1', program_day_id: 'd2', day_name: 'Pull', day_position: 1 })
@@ -285,7 +288,7 @@ describe('App', () => {
     fireEvent.click(within(active).getByRole('button', { name: /Resume session/ }))
 
     fireEvent.click(await screen.findByRole('button', { name: 'Finish workout' }))
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
     const rows = tables.set_logs.filter((l) => l.session_id !== 'sx')
     expect(rows.map((l) => [l.set_no, l.weight_kg, l.is_warmup])).toEqual([[1, 30, true], [2, 52.5, false]])
   })
@@ -299,14 +302,70 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More weight' })) // 52.5 → 55
     fireEvent.click(screen.getByRole('button', { name: 'More reps' })) // 8 → 9
     fireEvent.click(screen.getByRole('button', { name: /Log set 1/ }))
+    expect(screen.getByRole('timer', { name: 'Rest timer' })).toHaveTextContent(/REST1:(30|29)UP NEXTLat Pulldown · set 2/)
+    expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k !== 'trainwise-logger-mode')!)!).rest.total).toBe(90)
+    fireEvent.click(screen.getByRole('button', { name: 'SKIP' }))
+    expect(screen.queryByRole('timer')).toBeNull()
     fireEvent.click(within(screen.getByRole('group', { name: 'Lat Pulldown last set RPE' })).getByRole('button', { name: '9' }))
     expect(screen.getByText('✓ 55×9 @9')).toBeInTheDocument()
     expect(screen.getByText('EXERCISE 1/1 · SET 2/2')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Log set 2/ }))
     fireEvent.click(screen.getByRole('button', { name: /Finish session/ }))
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
     const rows = tables.set_logs.filter((l) => l.session_id !== 'sx')
     expect(rows.map((l) => [l.weight_kg, l.reps, l.rpe])).toEqual([[55, 9, 9], [55, 8, null]])
+  })
+
+  it('edits, adds and deletes routines', async () => {
+    const { client, tables } = fakeSupabase(signedIn, { tables: withProgram })
+    render(<App client={client} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Routines' }))
+
+    // Edit Push: one more set, add a curl, save.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Push' }))
+    const editor = screen.getByRole('dialog', { name: 'Edit routine' })
+    fireEvent.click(within(within(editor).getByRole('region', { name: 'Bench Press' })).getByRole('button', { name: 'More sets' }))
+    fireEvent.change(within(editor).getByLabelText('Find an exercise'), { target: { value: 'cable curl' } })
+    fireEvent.click(within(editor).getByRole('button', { name: '+ Cable Curl' }))
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const push = tables.program_exercises.filter((e) => e.program_day_id === 'd1')
+    expect(push.map((e) => [e.position, e.exercise_slug, e.sets])).toEqual([[0, 'bench-press', 3], [1, 'cable-curl', 3]])
+    expect(screen.getByRole('region', { name: 'Push' })).toHaveTextContent('Cable Curl')
+
+    // A new routine needs a name and an exercise.
+    fireEvent.click(screen.getByRole('button', { name: '+ New routine' }))
+    const fresh = screen.getByRole('dialog', { name: 'New routine' })
+    fireEvent.click(within(fresh).getByRole('button', { name: 'Save' }))
+    expect(within(fresh).getByRole('alert')).toHaveTextContent('name')
+    fireEvent.change(within(fresh).getByLabelText('Routine name'), { target: { value: 'Legs' } })
+    fireEvent.change(within(fresh).getByLabelText('Find an exercise'), { target: { value: 'back squat' } })
+    fireEvent.click(within(fresh).getByRole('button', { name: '+ Back Squat' }))
+    fireEvent.click(within(fresh).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('region', { name: 'Legs' })).toHaveTextContent('Back Squat')
+    expect(tables.program_days.find((d) => d.name === 'Legs')).toMatchObject({ program_id: 'p1', position: 2 })
+
+    // An exercise that isn't in the library: create it.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Legs' }))
+    const legs = screen.getByRole('dialog', { name: 'Edit routine' })
+    fireEvent.change(within(legs).getByLabelText('Find an exercise'), { target: { value: 'Pendulum Squat' } })
+    fireEvent.click(within(legs).getByRole('button', { name: '+ Create “Pendulum Squat”' }))
+    fireEvent.click(within(within(legs).getByRole('group', { name: 'Muscle' })).getByRole('button', { name: 'Quads' }))
+    fireEvent.click(within(legs).getByRole('button', { name: 'Create and add' }))
+    expect(await within(legs).findByRole('region', { name: 'Pendulum Squat' })).toBeInTheDocument()
+    fireEvent.click(within(legs).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Legs' })).toHaveTextContent('Pendulum Squat'))
+    const own = tables.custom_exercises[0]
+    expect(own).toMatchObject({ user_id: 'u1', name: 'Pendulum Squat', muscle: 'Quads', bodyweight: false })
+    expect(tables.program_exercises.some((e) => e.exercise_slug === `custom-${own.id}`)).toBe(true)
+
+    // Delete Pull: the others close the gap.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Pull' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete routine' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete Pull' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Pull' })).toBeNull())
+    expect(tables.program_days.map((d) => [d.name, d.position])).toEqual([['Push', 0], ['Legs', 1]])
+    expect(tables.program_exercises.some((e) => e.program_day_id === 'd2')).toBe(false)
   })
 
   it('keeps the workout on the phone when offline and saves it once, when back online', async () => {
@@ -333,7 +392,7 @@ describe('App', () => {
     await act(async () => {
       window.dispatchEvent(new Event('online'))
     })
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
     expect(tables.workout_sessions).toHaveLength(2)
     expect(tables.set_logs.filter((l) => l.exercise_slug === 'bench-press')).toHaveLength(1)
   })

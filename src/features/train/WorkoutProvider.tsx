@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { buildDraft, summarize, type Draft, type PlannedDay } from '../../lib/workout'
+import { buildDraft, recap, summarize, type Draft, type PlannedDay } from '../../lib/workout'
 import { useProfile } from '../profile/context'
 import { readDraft, writeDraft } from './draftStore'
 import { WorkoutContext, type WorkoutState, type WorkoutSummary } from './workoutContext'
@@ -33,7 +33,7 @@ export function WorkoutProvider({ client, userId, children }: { client: Supabase
       try {
         await saveWorkout(client, userId, d)
         const minutes = Math.max(1, Math.round((Date.parse(d.finished_at!) - Date.parse(d.started_at)) / 60000))
-        setSaved({ ...summarize(d), day_name: d.day_name, minutes })
+        setSaved({ ...summarize(d), ...recap(d), day_name: d.day_name, minutes })
         setDraft(null)
         setStatus('idle')
         await reload().catch(() => undefined)

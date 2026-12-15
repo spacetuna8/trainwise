@@ -3,13 +3,16 @@ import { PROGRAM_OPTIONS } from '../../lib/programs'
 import { useProfile } from '../profile/context'
 import { agoLabel, dayKey, previewRows } from '../../lib/today'
 import { nextDay } from './nextDay'
+import { RoutineEditor } from './RoutineEditor'
+import type { EditDay } from '../../lib/routineEdit'
 import { weekdayName } from './weekday'
 import { toPlannedDay } from './api'
 import { DayCard } from './DayCard'
 import { useWorkout } from './workoutContext'
 
 export function TrainScreen() {
-  const { profile: p, program, startProgram, recentSessions, training, moveDayUp } = useProfile()
+  const { profile: p, program, startProgram, recentSessions, training, moveDayUp, saveDay, deleteDay, createExercise } = useProfile()
+  const [editing, setEditing] = useState<EditDay | null>(null)
   const workout = useWorkout()
   const [previewing, setPreviewing] = useState(false)
   const [choice, setChoice] = useState(PROGRAM_OPTIONS[0].key)
@@ -112,11 +115,23 @@ export function TrainScreen() {
 
   return (
     <>
+      {editing && (
+        <RoutineEditor
+          initial={editing}
+          canDelete={Boolean(editing.id) && program.days.length > 1}
+          onSave={saveDay}
+          onDelete={() => deleteDay(editing.id!)}
+          onClose={() => setEditing(null)}
+          onCreate={createExercise}
+        />
+      )}
       <div className="routines-head">
         <h1 className="serif l">Routines</h1>
-        <button type="button" className="pill-outline" onClick={() => setPreviewing(true)}>
-          Change program
-        </button>
+        {rotation && (
+          <button type="button" className="pill-outline" onClick={() => setEditing({ id: null, name: '', exercises: [] })}>
+            + New routine
+          </button>
+        )}
       </div>
       <p className="hint">{rotation ? 'Rotation goes top to bottom. Use ↑ to reorder.' : 'Each day is on its own weekday.'}</p>
       {error && (
@@ -156,6 +171,7 @@ export function TrainScreen() {
                 </div>
               ))}
             </div>
+            <div className="start-row">
             <button
               type="button"
               className={isNext ? 'start-btn next' : 'start-btn'}
@@ -165,9 +181,21 @@ export function TrainScreen() {
             >
               Start
             </button>
+            <button
+              type="button"
+              className="start-btn edit"
+              aria-label={`Edit ${d.name}`}
+              onClick={() => setEditing({ id: d.id, name: d.name, exercises: d.exercises.map(({ exercise_slug, sets, rep_min, rep_max, target_rpe, rest_s }) => ({ exercise_slug, sets, rep_min, rep_max, target_rpe, rest_s })) })}
+            >
+              Edit
+            </button>
+            </div>
           </section>
         )
       })}
+      <button type="button" className="link change-program" onClick={() => setPreviewing(true)}>
+        Change program
+      </button>
     </>
   )
 }

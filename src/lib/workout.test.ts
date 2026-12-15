@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cascadeWeight, prevLabel, removeSet, schemeLabel, toggleWarmup, applyDeload, buildDraft, isPb, nextDayIndex, parseWeight, sessionsOf, summarize, toSetRows, type HistorySet, type PlannedDay } from './workout'
+import { recap, cascadeWeight, prevLabel, removeSet, schemeLabel, toggleWarmup, applyDeload, buildDraft, isPb, nextDayIndex, parseWeight, sessionsOf, summarize, toSetRows, type HistorySet, type PlannedDay } from './workout'
 
 const day: PlannedDay = {
   id: 'd1',
@@ -139,6 +139,7 @@ describe('warm-ups and set helpers', () => {
     expect(toSetRows(d).map((r) => [r.set_no, r.is_warmup])).toEqual([[1, true], [2, false]])
     expect(summarize(d)).toMatchObject({ sets: 1, volume_kg: 1000 })
     expect(isPb(ex, ex.sets[0])).toBe(false)
+    expect(recap(d)).toEqual({ prs: [{ slug: 'bench-press', e1rm: 133.3 }], logged: [{ slug: 'bench-press', line: 'W 40×15, 100×10' }] })
   })
 
   it('removes a set and carries a weight change forward', () => {

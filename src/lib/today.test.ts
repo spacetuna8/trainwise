@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previewRows, addDays, agoLabel, dayKey, lastFourWeeks, mmss, setsPerMuscle, shortDate, weekStart, weekStreak } from './today'
+import { weighInDue, previewRows, addDays, agoLabel, dayKey, lastFourWeeks, mmss, setsPerMuscle, shortDate, weekStart, weekStreak } from './today'
 
 describe('today', () => {
   it('uses the local day in the profile time zone', () => {
@@ -56,5 +56,12 @@ describe('today', () => {
     const rows = previewRows([{ exercise_slug: 'lat-pulldown', ...ex }, { exercise_slug: 'back-squat', ...ex }], [h(1, 12), h(2, 12)])
     expect(rows[0]).toEqual({ slug: 'lat-pulldown', name: 'Lat Pulldown', scheme: '3×8–12', weight: '52.5', up: true, rest: '2:30' })
     expect(rows[1]).toMatchObject({ weight: '—', up: false })
+  })
+
+  it('asks for a weekly weigh-in from Sunday until one is logged', () => {
+    expect(weighInDue(null, '2026-12-15')).toBe(true)
+    expect(weighInDue('2026-12-13', '2026-12-15')).toBe(false) // weighed on Sunday
+    expect(weighInDue('2026-12-12', '2026-12-15')).toBe(true) // last one before Sunday
+    expect(weighInDue('2026-12-12', '2026-12-12')).toBe(false) // Saturday, already weighed after the previous Sunday
   })
 })

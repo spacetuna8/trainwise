@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
-import type { Draft, PlannedDay, summarize } from '../../lib/workout'
+import type { Draft, PlannedDay, recap, summarize } from '../../lib/workout'
 
-export type WorkoutSummary = ReturnType<typeof summarize> & { day_name: string; minutes: number }
+export type WorkoutSummary = ReturnType<typeof summarize> & ReturnType<typeof recap> & { day_name: string; minutes: number }
 
 export type WorkoutState = {
   draft: Draft | null

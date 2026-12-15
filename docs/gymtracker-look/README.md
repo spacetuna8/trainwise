@@ -55,8 +55,9 @@ Screenshots of GymTracker 2.13 (sample data): [Today](gymtracker-today.png) · [
 - Reordering swaps positions in `program_days`. The rotation follows the last session's day id, so moving days
   never skips or repeats a day.
 
-## Not in this step (backlog)
+## Logger and extras (later PRs)
 
-Routine editor (`Edit` button), workout logger restyle (list view with PREV column, warm-up sets, delete set,
-rest bar), focus mode and full-screen rest timer, GymTracker-style session complete screen, weigh-in and
-measurement reminders on Today.
+- Logger list view and Focus view (PR 11), full-screen rest timer in Focus (saved with the workout), session
+  complete screen, weekly weigh-in reminder (Sunday), routine editor with `Edit` and `+ New routine`.
+- Differences on purpose: exercises come from the library (or the user's own, `custom_exercises`), not free
+  text, so history stays linked; each exercise also has a target RPE; waist and arm reminders wait for step 7.

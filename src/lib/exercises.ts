@@ -29,7 +29,8 @@ export type Pattern =
 export type Exercise = {
   slug: string
   name: string
-  pattern: Pattern
+  /** 'custom' for exercises the user added. */
+  pattern: Pattern | 'custom'
   primary: Muscle[]
   /** Every item is needed. An empty list means body weight only. */
   needs: Equipment[]
@@ -142,10 +143,37 @@ export const EXERCISES: Exercise[] = [
 ]
 
 const BY_SLUG = new Map(EXERCISES.map((e) => [e.slug, e]))
+let CUSTOM: Exercise[] = []
 
 export function exerciseBySlug(slug: string): Exercise | undefined {
-  return BY_SLUG.get(slug)
+  return BY_SLUG.get(slug) ?? CUSTOM.find((e) => e.slug === slug)
 }
+
+/** Muscles a user can pick for their own exercise ('Other' counts for no muscle). */
+export const CUSTOM_MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Abs', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Other'] as const
+export type CustomMuscle = (typeof CUSTOM_MUSCLES)[number]
+export type CustomExerciseRow = { id: string; name: string; muscle: CustomMuscle; bodyweight: boolean }
+
+export const customSlug = (id: string) => `custom-${id}`
+
+/** A user's own exercise in library form. */
+export function fromCustom(r: CustomExerciseRow): Exercise {
+  const lower = ['Quads', 'Hamstrings', 'Glutes', 'Calves'].includes(r.muscle)
+  return { slug: customSlug(r.id), name: r.name.trim(), pattern: 'custom', primary: r.muscle === 'Other' ? [] : [r.muscle as Muscle], needs: r.bodyweight ? [] : ['Machines'] /* any load; only empty matters (bodyweight) */, compound: false, lower }
+}
+
+/** Makes the user's own exercises known to the app (names, muscles, search). */
+export function setCustomExercises(rows: CustomExerciseRow[]): void {
+  CUSTOM = rows.map(fromCustom)
+}
+
+/** Adds one just-created exercise without a reload. */
+export function addCustomExercise(row: CustomExerciseRow): void {
+  CUSTOM = [...CUSTOM.filter((e) => e.slug !== customSlug(row.id)), fromCustom(row)]
+}
+
+/** Library plus the user's own exercises. */
+export const allExercises = (): Exercise[] => [...EXERCISES, ...CUSTOM]
 
 /** Preference order per pattern: the first exercise the user has the equipment for wins. */
 export const PREFERENCE: Record<Pattern, string[]> = {

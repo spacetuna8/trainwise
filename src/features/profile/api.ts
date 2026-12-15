@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { addCustomExercise, customSlug, setCustomExercises, type CustomExerciseRow, type CustomMuscle } from '../../lib/exercises'
 import { toProfileUpdate, type OnboardingInput, type Profile } from '../../lib/profile'
 import { computeTargets, pickTargets, targetsChanged, type Targets } from '../../lib/targets'
 import { loadActiveProgram, type ActiveProgram } from '../train/api'
@@ -36,6 +37,9 @@ export async function loadProfile(client: SupabaseClient, userId: string): Promi
   for (const r of [p, w, t]) if (r.error) throw new Error(r.error.message)
   const weight = w.data?.weight_kg
   const targets = t.data ? (Object.fromEntries(Object.entries(t.data).map(([k, v]) => [k, Number(v)])) as Targets) : null
+  const custom = await client.from('custom_exercises').select('id, name, muscle, bodyweight').order('created_at')
+  // Own exercises are optional: if they can't load (e.g. before their migration runs), the app still works.
+  setCustomExercises(custom.error ? [] : ((custom.data ?? []) as CustomExerciseRow[]))
   const slugs = [...new Set(program?.days.flatMap((d) => d.exercises.map((e) => e.exercise_slug)) ?? [])]
   const training = await loadTraining(client, slugs)
   return { profile: (p.data as Profile | null) ?? null, latestWeightKg: weight == null ? null : Number(weight), targets, program, recentSessions, training }
@@ -82,4 +86,14 @@ export async function saveOnboarding(
 export async function logWeight(client: SupabaseClient, userId: string, kg: number): Promise<void> {
   const r = await client.from('body_measurements').insert({ user_id: userId, weight_kg: kg })
   if (r.error) throw new Error(r.error.message)
+}
+
+/** Saves the user's own exercise and returns its slug for routines and logs. */
+export async function createExercise(client: SupabaseClient, userId: string, input: { name: string; muscle: CustomMuscle; bodyweight: boolean }): Promise<string> {
+  const id = crypto.randomUUID()
+  const row = { id, name: input.name.trim(), muscle: input.muscle, bodyweight: input.bodyweight }
+  const r = await client.from('custom_exercises').insert({ ...row, user_id: userId })
+  if (r.error) throw new Error(r.error.message)
+  addCustomExercise(row)
+  return customSlug(id)
 }
