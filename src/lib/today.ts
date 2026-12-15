@@ -98,3 +98,10 @@ export function previewRows(
     return { slug: e.exercise_slug, name: lib?.name ?? e.exercise_slug, scheme: `${e.sets}×${e.rep_min}–${e.rep_max}`, weight, up: s?.action === 'increase', rest: mmss(e.rest_s) }
   })
 }
+
+/** Weekly weigh-in reminder: due when there is no weigh-in since the last reminder day (0 = Sunday, the default). */
+export function weighInDue(lastWeighIn: DayKey | null, today: DayKey, weekday = 0): boolean {
+  const back = (new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))).getUTCDay() - weekday + 7) % 7
+  const occurrence = addDays(today, -back)
+  return !lastWeighIn || lastWeighIn < occurrence
+}
