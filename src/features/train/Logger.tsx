@@ -34,7 +34,7 @@ export function Logger({ onHide }: { onHide?: () => void }) {
     const s = w.saved
     const tz = profile?.time_zone || 'Europe/Zurich'
     const goal = targets?.sessions_per_week || 3
-    const week = weekStreak(training.sessionStarts.map((x) => dayKey(x, tz)), goal, dayKey(new Date(), tz))
+    const week = weekStreak(training.sessionStarts.map((x) => dayKey(x, tz)), goal, dayKey(new Date(now), tz))
     const left = Math.max(0, goal - week.thisWeek)
     return (
       <main className="logger2 done-screen">
