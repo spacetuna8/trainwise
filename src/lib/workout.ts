@@ -235,3 +235,20 @@ export function cascadeWeight(ex: DraftExercise, k: number, from: string, to: st
   if (from === to || ex.sets[k]?.wu) return ex
   return { ...ex, sets: ex.sets.map((s, j) => (j > k && !s.wu && !s.done_at && s.weight === from ? { ...s, weight: to } : s)) }
 }
+
+/** For the session complete screen: new bests (best set's estimated 1RM) and a line of sets per exercise. */
+export function recap(d: Draft): { prs: { slug: string; e1rm: number }[]; logged: { slug: string; line: string }[] } {
+  const prs: { slug: string; e1rm: number }[] = []
+  const logged: { slug: string; line: string }[] = []
+  for (const ex of d.exercises) {
+    const done = ex.sets.filter((s) => setResult(s))
+    if (!done.length) continue
+    logged.push({
+      slug: ex.exercise_slug,
+      line: done.map((s) => `${s.wu ? 'W ' : ''}${fmt(parseWeight(s.weight)!)}×${s.reps}${s.rpe != null ? ` @${s.rpe}` : ''}`).join(', '),
+    })
+    const best = Math.max(0, ...done.filter((s) => isPb(ex, s)).map((s) => { const r = setResult(s)!; return e1rm(r.weight_kg, r.reps, r.rpe) }))
+    if (best > 0) prs.push({ slug: ex.exercise_slug, e1rm: best })
+  }
+  return { prs, logged }
+}

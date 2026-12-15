@@ -221,8 +221,11 @@ describe('App', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Lat Pulldown set 2 done' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Workout summary' })).toHaveTextContent(/Sets2/)
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Workout summary' })).toHaveTextContent(/SETS2/)
+    expect(screen.getByText('▲ Lat Pulldown')).toBeInTheDocument()
+    expect(screen.getByText('52.5×11 @8.5, 52.5×9')).toBeInTheDocument()
+    expect(screen.getByText(/of 3 this week/)).toBeInTheDocument()
 
     const session = tables.workout_sessions.find((s) => s.id !== 's0')!
     expect(session).toMatchObject({ program_id: 'p1', program_day_id: 'd2', day_name: 'Pull', day_position: 1 })
@@ -285,7 +288,7 @@ describe('App', () => {
     fireEvent.click(within(active).getByRole('button', { name: /Resume session/ }))
 
     fireEvent.click(await screen.findByRole('button', { name: 'Finish workout' }))
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
     const rows = tables.set_logs.filter((l) => l.session_id !== 'sx')
     expect(rows.map((l) => [l.set_no, l.weight_kg, l.is_warmup])).toEqual([[1, 30, true], [2, 52.5, false]])
   })
@@ -308,7 +311,7 @@ describe('App', () => {
     expect(screen.getByText('EXERCISE 1/1 · SET 2/2')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Log set 2/ }))
     fireEvent.click(screen.getByRole('button', { name: /Finish session/ }))
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
     const rows = tables.set_logs.filter((l) => l.session_id !== 'sx')
     expect(rows.map((l) => [l.weight_kg, l.reps, l.rpe])).toEqual([[55, 9, 9], [55, 8, null]])
   })
@@ -337,7 +340,7 @@ describe('App', () => {
     await act(async () => {
       window.dispatchEvent(new Event('online'))
     })
-    expect(await screen.findByRole('heading', { name: 'Workout saved' })).toBeInTheDocument()
+    expect(await screen.findByText('SESSION COMPLETE')).toBeInTheDocument()
     expect(tables.workout_sessions).toHaveLength(2)
     expect(tables.set_logs.filter((l) => l.exercise_slug === 'bench-press')).toHaveLength(1)
   })
