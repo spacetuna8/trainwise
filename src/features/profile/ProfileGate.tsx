@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OnboardingInput } from '../../lib/profile'
+import type { PlannedProgram } from '../../lib/programs'
+import { startProgram as saveProgram } from '../train/api'
 import { loadProfile, saveOnboarding, type ProfileData } from './api'
 import { ProfileContext, type ProfileState } from './context'
 import { Onboarding } from './Onboarding'
@@ -36,9 +38,17 @@ export function ProfileGate({ client, userId, children }: { client: SupabaseClie
     [client, userId, data, reload],
   )
 
+  const startProgram = useCallback(
+    async (plan: PlannedProgram) => {
+      await saveProgram(client, userId, plan)
+      await reload()
+    },
+    [client, userId, reload],
+  )
+
   const value = useMemo<ProfileState | null>(
-    () => (data ? { ...data, save, editing, setEditing } : null),
-    [data, save, editing],
+    () => (data ? { ...data, save, startProgram, editing, setEditing } : null),
+    [data, save, startProgram, editing],
   )
 
   if (error)
