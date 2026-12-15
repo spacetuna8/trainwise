@@ -135,3 +135,4 @@ code { font-size: 0.9em; color: var(--ink-2); }
 .exlist li { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); }
 .exlist .rx { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
 .card p.ink { color: var(--ink); }
+.picker { margin-bottom: 16px; }

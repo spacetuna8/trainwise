@@ -3,7 +3,7 @@
 
 export type Equipment = 'Barbell' | 'Dumbbells' | 'Machines' | 'Cables' | 'Pull-up bar' | 'Bench' | 'Bands' | 'Kettlebells'
 
-export type Muscle = 'Chest' | 'Back' | 'Shoulders' | 'Biceps' | 'Triceps' | 'Quads' | 'Hamstrings' | 'Glutes' | 'Calves' | 'Abs'
+export type Muscle = 'Chest' | 'Back' | 'Shoulders' | 'Traps' | 'Biceps' | 'Triceps' | 'Quads' | 'Hamstrings' | 'Glutes' | 'Adductors' | 'Calves' | 'Abs'
 
 export type Pattern =
   | 'squat'
@@ -23,6 +23,8 @@ export type Pattern =
   | 'calves'
   | 'core'
   | 'chest_fly'
+  | 'hip_isolation'
+  | 'shrug'
 
 export type Exercise = {
   slug: string
@@ -119,6 +121,24 @@ export const EXERCISES: Exercise[] = [
   ex('cable-crunch', 'Cable Crunch', 'core', ['Abs'], ['Cables'], false),
   ex('hanging-leg-raise', 'Hanging Leg Raise', 'core', ['Abs'], ['Pull-up bar'], false),
   ex('plank', 'Plank', 'core', ['Abs'], [], false),
+  // Added for Noah's existing Push / Pull / Shoulders & Abs / Legs routine (not used by the auto builder).
+  ex('deadlift', 'Deadlift', 'hinge', ['Hamstrings', 'Glutes', 'Back'], ['Barbell'], true, true),
+  ex('hip-thrust', 'Hip Thrust', 'hinge', ['Glutes'], ['Barbell', 'Bench'], true, true),
+  ex('machine-row', 'Machine Row', 'horizontal_pull', ['Back'], ['Machines'], true),
+  ex('upper-back-row', 'Upper Back Row', 'horizontal_pull', ['Back', 'Shoulders'], ['Machines'], true),
+  ex('dip', 'Dips', 'horizontal_push', ['Chest', 'Triceps'], [], true),
+  ex('machine-dip', 'Dip Machine', 'triceps', ['Triceps', 'Chest'], ['Machines'], false),
+  ex('jm-press', 'JM Press', 'triceps', ['Triceps'], ['Barbell', 'Bench'], false),
+  ex('triceps-extension', 'Triceps Extension', 'triceps', ['Triceps'], ['Cables'], false),
+  ex('machine-curl', 'Arm Curl Machine', 'biceps', ['Biceps'], ['Machines'], false),
+  ex('preacher-curl', 'Preacher Curl', 'biceps', ['Biceps'], ['Machines'], false),
+  ex('machine-lateral-raise', 'Delt Machine', 'lateral_raise', ['Shoulders'], ['Machines'], false),
+  ex('cable-pull', 'Cable Pulls', 'rear_delt', ['Shoulders', 'Back'], ['Cables'], false),
+  ex('shrug', 'Shrugs', 'shrug', ['Traps'], ['Dumbbells'], false),
+  ex('rotary-torso', 'Rotary Torso', 'core', ['Abs'], ['Machines'], false),
+  ex('leg-raise', 'Leg Raise', 'core', ['Abs'], [], false),
+  ex('hip-adduction', 'Hip Adduction (inner)', 'hip_isolation', ['Adductors'], ['Machines'], false, true),
+  ex('hip-abduction', 'Hip Abduction (outer)', 'hip_isolation', ['Glutes'], ['Machines'], false, true),
 ]
 
 const BY_SLUG = new Map(EXERCISES.map((e) => [e.slug, e]))
@@ -146,6 +166,8 @@ export const PREFERENCE: Record<Pattern, string[]> = {
   triceps: ['tricep-pushdown', 'overhead-db-extension', 'skull-crusher', 'band-pushdown', 'bench-dip'],
   calves: ['machine-calf-raise', 'db-calf-raise', 'calf-raise'],
   core: ['cable-crunch', 'hanging-leg-raise', 'plank'],
+  hip_isolation: ['hip-abduction', 'hip-adduction'],
+  shrug: ['shrug'],
 }
 
 /** Picks the preferred exercise for a pattern given the user's equipment, or null if none fits. */

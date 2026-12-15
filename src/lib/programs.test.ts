@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EXERCISES, PREFERENCE, exerciseBySlug, pickExercise } from './exercises'
-import { buildProgram, mondayFirst, prescribe, SPLITS } from './programs'
+import { buildFixed, buildProgram, FIXED_ROUTINES, mondayFirst, prescribe, PROGRAM_OPTIONS, SPLITS } from './programs'
 
 const gym = ['Barbell', 'Dumbbells', 'Machines', 'Cables', 'Pull-up bar', 'Bench']
 
@@ -84,5 +84,40 @@ describe('buildProgram', () => {
       expect(new Set(slugs).size).toBe(slugs.length)
       expect(d.exercises.map((e) => e.position)).toEqual(slugs.map((_, i) => i))
     }
+  })
+
+  it('runs a forced split as a rotation when it does not match the chosen days', () => {
+    const p = buildProgram({ trainingWeekdays: [2, 4, 5, 6], equipment: gym, experience: 'intermediate', sessionMinutes: 75, splitDays: 3 })
+    expect(p.template_key).toBe('full-body-3')
+    expect(p.schedule).toBe('rotation')
+    expect(p.days.every((d) => d.weekday === null)).toBe(true)
+    const w = buildProgram({ trainingWeekdays: [2, 4, 6], equipment: gym, experience: 'intermediate', sessionMinutes: 75, splitDays: 3 })
+    expect(w.schedule).toBe('weekly')
+  })
+})
+
+describe('fixed routines', () => {
+  it('only uses exercises that exist in the library', () => {
+    for (const r of FIXED_ROUTINES) for (const d of r.days) for (const [slug] of d.exercises) expect(exerciseBySlug(slug), slug).toBeDefined()
+  })
+
+  it("keeps Noah's routine as written, as a 4-day rotation", () => {
+    const p = buildFixed('ppl-shoulder-abs', 'intermediate')
+    expect(p.schedule).toBe('rotation')
+    expect(p.days.map((d) => d.name)).toEqual(['Push', 'Pull', 'Shoulders & Abs', 'Legs'])
+    expect(p.days.map((d) => d.exercises.length)).toEqual([8, 8, 9, 7])
+    expect(p.days[0].exercises[0]).toMatchObject({ exercise_slug: 'incline-bench-press', sets: 3, rep_min: 8, rep_max: 12, target_rpe: 7.5 })
+    expect(p.days[1].exercises.find((e) => e.exercise_slug === 'lat-pulldown')?.sets).toBe(2)
+    expect(p.days.every((d) => d.weekday === null)).toBe(true)
+  })
+
+  it('adjusts effort targets by experience', () => {
+    expect(buildFixed('ppl-shoulder-abs', 'beginner').days[0].exercises[0].target_rpe).toBe(7)
+    expect(buildFixed('ppl-shoulder-abs', 'advanced').days[0].exercises[2].target_rpe).toBe(8.5)
+  })
+
+  it('offers the current routine first in the picker', () => {
+    expect(PROGRAM_OPTIONS[0].key).toBe('ppl-shoulder-abs')
+    expect(PROGRAM_OPTIONS.map((o) => o.key)).toEqual(['ppl-shoulder-abs', 'full-body-3', 'upper-lower-4', 'auto'])
   })
 })

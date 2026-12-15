@@ -51,13 +51,22 @@ export function estimateMinutes(p: Prescription, role: Role): number {
 }
 
 export type PlannedExercise = Prescription & { position: number; exercise_slug: string }
-export type PlannedDay = { position: number; name: string; weekday: number; minutes: number; exercises: PlannedExercise[] }
-export type PlannedProgram = { template_key: string; name: string; days: PlannedDay[]; notes: string[] }
+export type PlannedDay = { position: number; name: string; weekday: number | null; minutes: number; exercises: PlannedExercise[] }
+/** weekly: each day has a fixed weekday. rotation: days are done in order on any training day. */
+export type Schedule = 'weekly' | 'rotation'
+export type PlannedProgram = { template_key: string; name: string; schedule: Schedule; days: PlannedDay[]; notes: string[] }
 
 /** Monday first: 1..6 then 0 (Sunday). */
 export const mondayFirst = (days: number[]) => [...new Set(days)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
 
-export type ProgramInput = { trainingWeekdays: number[]; equipment: string[]; experience: Experience; sessionMinutes: number }
+export type ProgramInput = {
+  trainingWeekdays: number[]
+  equipment: string[]
+  experience: Experience
+  sessionMinutes: number
+  /** Force a split size (e.g. full body 3x) instead of using the number of training days. */
+  splitDays?: number
+}
 
 export function buildProgram(i: ProgramInput): PlannedProgram {
   const notes: string[] = []
@@ -67,7 +76,9 @@ export function buildProgram(i: ProgramInput): PlannedProgram {
     weekdays = weekdays.slice(0, 6)
     notes.push('Sunday is kept as a rest day: at least one full rest day a week helps recovery.')
   }
-  const split = SPLITS[weekdays.length]
+  const split = SPLITS[i.splitDays ?? weekdays.length]
+  // If the forced split doesn't match the chosen days, run it as a rotation instead of fixed weekdays.
+  const rotation = split.days.length !== weekdays.length
 
   const days: PlannedDay[] = split.days.map((tpl, di) => {
     const picked: { role: Role; ex: PlannedExercise; minutes: number }[] = []
@@ -93,7 +104,7 @@ export function buildProgram(i: ProgramInput): PlannedProgram {
     return {
       position: di,
       name: tpl.name,
-      weekday: weekdays[di],
+      weekday: rotation ? null : weekdays[di],
       minutes: Math.round(total()),
       exercises: picked.map((x, pi) => ({ ...x.ex, position: pi })),
     }
@@ -101,9 +112,85 @@ export function buildProgram(i: ProgramInput): PlannedProgram {
 
   const long = days.filter((d) => d.minutes > i.sessionMinutes + 5)
   if (long.length) notes.push(`Some days run longer than ${i.sessionMinutes} min. Shorten rests on accessories if you are short on time.`)
-  return { template_key: split.key, name: split.name, days, notes: [...new Set(notes)] }
+  if (rotation) notes.push(`The ${split.days.length} days are done in order on whichever days you train.`)
+  return { template_key: split.key, name: split.name, schedule: rotation ? 'rotation' : 'weekly', days, notes: [...new Set(notes)] }
 }
 
 export function exerciseName(slug: string): string {
   return exerciseBySlug(slug)?.name ?? slug
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fixed routines: a set list of exercises, done as a rotation. The first one is Noah's existing routine from his
+// GymTracker export (his own training data, re-entered here; no GymTracker code is used).
+
+type FixedEntry = [slug: string, sets: number, repMin: number, repMax: number]
+type FixedRoutine = { key: string; name: string; days: { name: string; exercises: FixedEntry[] }[] }
+
+const r3 = (slug: string, sets = 3): FixedEntry => [slug, sets, 8, 12]
+
+export const FIXED_ROUTINES: FixedRoutine[] = [
+  {
+    key: 'ppl-shoulder-abs',
+    name: 'Push / Pull / Shoulders & Abs / Legs',
+    days: [
+      { name: 'Push', exercises: [r3('incline-bench-press'), r3('machine-chest-press'), r3('pec-deck'), r3('machine-shoulder-press'), r3('machine-curl'), r3('jm-press'), r3('triceps-extension'), r3('dip')] },
+      { name: 'Pull', exercises: [r3('pull-up'), r3('deadlift'), r3('machine-row'), r3('upper-back-row'), r3('lat-pulldown', 2), r3('preacher-curl'), r3('cable-curl'), r3('tricep-pushdown')] },
+      { name: 'Shoulders & Abs', exercises: [r3('machine-lateral-raise'), r3('machine-shoulder-press'), r3('shrug'), r3('cable-pull'), r3('machine-curl'), r3('machine-dip'), r3('cable-crunch'), r3('rotary-torso'), r3('leg-raise')] },
+      { name: 'Legs', exercises: [r3('hip-adduction'), r3('hip-abduction'), r3('bulgarian-split-squat'), r3('back-squat'), r3('hip-thrust'), r3('leg-extension'), r3('machine-calf-raise')] },
+    ],
+  },
+]
+
+/** Builds a fixed routine. Rep ranges and sets stay as written; effort targets and rests follow experience. */
+export function buildFixed(key: string, exp: Experience): PlannedProgram {
+  const r = FIXED_ROUTINES.find((x) => x.key === key)
+  if (!r) throw new Error(`Unknown routine ${key}`)
+  const shift = exp === 'beginner' ? -0.5 : exp === 'advanced' ? 0.5 : 0
+  const days: PlannedDay[] = r.days.map((d, di) => {
+    const exercises = d.exercises.map(([slug, sets, rep_min, rep_max], pi) => {
+      const e = exerciseBySlug(slug)
+      if (!e) throw new Error(`Unknown exercise ${slug}`)
+      return { position: pi, exercise_slug: slug, sets, rep_min, rep_max, target_rpe: (e.compound ? 7.5 : 8) + shift, rest_s: e.compound ? 150 : 90 }
+    })
+    const minutes = Math.round(exercises.reduce((s, x) => s + estimateMinutes(x, 'secondary'), 0))
+    return { position: di, name: d.name, weekday: null, minutes, exercises }
+  })
+  return {
+    template_key: r.key,
+    name: r.name,
+    schedule: 'rotation',
+    days,
+    notes: [`The ${days.length} days are done in order on whichever days you train.`],
+  }
+}
+
+export type ProgramOption = { key: string; label: string; description: string; build: (i: ProgramInput) => PlannedProgram }
+
+/** Choices shown in the program picker, default first. */
+export const PROGRAM_OPTIONS: ProgramOption[] = [
+  {
+    key: 'ppl-shoulder-abs',
+    label: 'My current routine',
+    description: 'Push, Pull, Shoulders & Abs, Legs in rotation, with your own exercises.',
+    build: (i) => buildFixed('ppl-shoulder-abs', i.experience),
+  },
+  {
+    key: 'full-body-3',
+    label: 'Full body 3×',
+    description: 'Every muscle about twice a week in three sessions.',
+    build: (i) => buildProgram({ ...i, splitDays: 3 }),
+  },
+  {
+    key: 'upper-lower-4',
+    label: 'Upper / Lower 4×',
+    description: 'Two upper and two lower days.',
+    build: (i) => buildProgram({ ...i, splitDays: 4 }),
+  },
+  {
+    key: 'auto',
+    label: 'Built from my days',
+    description: 'Split picked from how many days you chose, on those weekdays.',
+    build: (i) => buildProgram(i),
+  },
+]

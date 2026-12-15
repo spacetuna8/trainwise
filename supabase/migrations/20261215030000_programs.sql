@@ -7,6 +7,8 @@ create table public.programs (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name text not null check (char_length(name) <= 100),
   template_key text not null check (char_length(template_key) <= 50),
+  -- weekly: each day has a fixed weekday. rotation: days are done in order on any training day.
+  schedule text not null default 'weekly' check (schedule in ('weekly', 'rotation')),
   active boolean not null default true,
   started_at timestamptz not null default now(),
   created_at timestamptz not null default now(),

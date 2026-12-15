@@ -141,30 +141,38 @@ describe('App', () => {
     expect(screen.getByText('How your targets are worked out')).toBeInTheDocument()
   })
 
-  it('builds a program from the profile, starts it, and can replace it', async () => {
+  it('defaults to the current routine, starts it, and can switch program', async () => {
     const { client, tables } = fakeSupabase(signedIn, { tables: onboarded })
     render(<App client={client} />)
     expect(await screen.findByText('Open Train to start your program.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Train' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Your program' })).toBeInTheDocument()
-    expect(screen.getByText(/Full Body, 3 days/)).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Tue Full Body A' })).toHaveTextContent('Back Squat')
-    fireEvent.click(screen.getByRole('button', { name: 'Start this program' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Pick your program' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /My current routine/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'Day 1 Push' })).toHaveTextContent('Incline Bench Press')
+    expect(screen.getByRole('region', { name: 'Day 4 Legs' })).toHaveTextContent('Bulgarian Split Squat')
 
+    // The other options preview too.
+    fireEvent.click(screen.getByRole('button', { name: /Full body 3/ }))
+    expect(screen.getByRole('region', { name: 'Tue Full Body A' })).toHaveTextContent('Back Squat')
+    fireEvent.click(screen.getByRole('button', { name: /My current routine/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start this program' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
     expect(tables.programs).toHaveLength(1)
-    expect(tables.programs[0]).toMatchObject({ template_key: 'full-body-3', active: true })
-    expect(tables.program_days.map((d) => d.weekday)).toEqual([2, 4, 6])
-    expect(tables.program_exercises.length).toBeGreaterThanOrEqual(9)
+    expect(tables.programs[0]).toMatchObject({ template_key: 'ppl-shoulder-abs', schedule: 'rotation', active: true })
+    expect(tables.program_days.map((d) => d.name)).toEqual(['Push', 'Pull', 'Shoulders & Abs', 'Legs'])
+    expect(tables.program_days.every((d) => d.weekday === null)).toBe(true)
+    expect(tables.program_exercises).toHaveLength(32)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rebuild from my profile' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Replace my program' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change program' }))
+    fireEvent.click(screen.getByRole('button', { name: /Upper \/ Lower 4/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to this program' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
     expect(tables.programs).toHaveLength(2)
-    expect(tables.programs.filter((p) => p.active)).toHaveLength(1)
+    expect(tables.programs.filter((p) => p.active)).toEqual([expect.objectContaining({ template_key: 'upper-lower-4' })])
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
-    expect(screen.getByRole('region', { name: "Today's workout" })).toHaveTextContent(/Full Body|Rest day/)
+    expect(screen.getByRole('region', { name: "Today's workout" })).toHaveTextContent(/Upper|Lower|Rest day/)
   })
 })

@@ -12,14 +12,14 @@ export type ProgramExercise = {
   rest_s: number
 }
 export type ProgramDay = { id: string; position: number; name: string; weekday: number | null; exercises: ProgramExercise[] }
-export type ActiveProgram = { id: string; name: string; template_key: string; started_at: string; days: ProgramDay[] }
+export type ActiveProgram = { id: string; name: string; template_key: string; schedule: 'weekly' | 'rotation'; started_at: string; days: ProgramDay[] }
 
 const fail = (r: { error: { message: string } | null }) => {
   if (r.error) throw new Error(r.error.message)
 }
 
 export async function loadActiveProgram(client: SupabaseClient): Promise<ActiveProgram | null> {
-  const p = await client.from('programs').select('id, name, template_key, started_at').eq('active', true).maybeSingle()
+  const p = await client.from('programs').select('id, name, template_key, schedule, started_at').eq('active', true).maybeSingle()
   fail(p)
   if (!p.data) return null
   const d = await client.from('program_days').select('id, position, name, weekday').eq('program_id', p.data.id).order('position')
@@ -55,7 +55,7 @@ export async function loadActiveProgram(client: SupabaseClient): Promise<ActiveP
  */
 export async function startProgram(client: SupabaseClient, userId: string, plan: PlannedProgram): Promise<void> {
   const programId = crypto.randomUUID()
-  fail(await client.from('programs').insert({ id: programId, user_id: userId, name: plan.name, template_key: plan.template_key, active: false }))
+  fail(await client.from('programs').insert({ id: programId, user_id: userId, name: plan.name, template_key: plan.template_key, schedule: plan.schedule, active: false }))
 
   const days = plan.days.map((d) => ({ id: crypto.randomUUID(), user_id: userId, program_id: programId, position: d.position, name: d.name, weekday: d.weekday }))
   fail(await client.from('program_days').insert(days))
