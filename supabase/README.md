@@ -15,11 +15,12 @@ Apply with the Supabase CLI (`supabase link --project-ref dpxkkgtqfxzrgujndewa` 
 
 ## Auth settings (dashboard)
 
-The app signs in with a 6-digit email code, because magic links open in Safari, not the installed home-screen app.
+The app signs in with **email and password**. It works inside the installed iPhone app and needs no custom email template (Supabase only allows editing templates with custom SMTP).
 
-1. Authentication → Sign In / Providers → Email: enabled.
-2. Authentication → Email Templates → Magic Link: include the code, for example `<p>Your Trainwise code: <strong>{{ .Token }}</strong></p>` (you can keep the link too).
-3. Authentication → URL Configuration: set Site URL to the deployed app URL and add `http://localhost:5173` to Redirect URLs.
+1. Authentication → Sign In / Providers → Email: enabled (default).
+2. "Confirm email" can stay on: new accounts get Supabase's default confirmation link, then sign in with their password in the app. The built-in sender is rate-limited, which is fine for personal use.
+3. Authentication → URL Configuration: Site URL `http://localhost:5173` for now, Redirect URLs `http://localhost:5173/**`. Switch to the deployed URL later.
+4. Later, with custom SMTP (for example Resend), we can add password reset and email codes.
 
 ## Keys
 

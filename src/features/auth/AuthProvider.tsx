@@ -3,8 +3,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AuthContext, type AuthState } from './context'
 
 /**
- * Email one-time code sign-in. We use a typed code rather than only a magic link because on iPhone a link opens in
- * Safari, which does not share storage with the home-screen app, so the installed app would never see the session.
+ * Email + password sign-in. It works inside the installed iPhone app (a magic link would open in Safari, which
+ * doesn't share storage with the home-screen app) and needs no custom email template, which Supabase only allows
+ * with custom SMTP. If sign-up asks for email confirmation, the confirmation link can open anywhere: afterwards
+ * the user signs in with their password in the app.
  */
 export function AuthProvider({ client, children }: { client: SupabaseClient; children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -29,16 +31,18 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
     () => ({
       session,
       loading,
-      sendCode: async (email) => {
-        const { error } = await client.auth.signInWithOtp({
-          email: email.trim(),
-          options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + window.location.pathname },
-        })
+      signIn: async (email, password) => {
+        const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
         return error ? error.message : null
       },
-      verifyCode: async (email, code) => {
-        const { error } = await client.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' })
-        return error ? error.message : null
+      signUp: async (email, password) => {
+        const { data, error } = await client.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: window.location.origin + window.location.pathname },
+        })
+        if (error) return { error: error.message, needsConfirmation: false }
+        return { error: null, needsConfirmation: !data.session }
       },
       signOut: async () => {
         await client.auth.signOut()

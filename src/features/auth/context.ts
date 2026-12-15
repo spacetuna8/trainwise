@@ -1,11 +1,13 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useContext } from 'react'
 
+export type SignUpResult = { error: string | null; needsConfirmation: boolean }
+
 export type AuthState = {
   session: Session | null
   loading: boolean
-  sendCode: (email: string) => Promise<string | null>
-  verifyCode: (email: string, code: string) => Promise<string | null>
+  signIn: (email: string, password: string) => Promise<string | null>
+  signUp: (email: string, password: string) => Promise<SignUpResult>
   signOut: () => Promise<void>
 }
 

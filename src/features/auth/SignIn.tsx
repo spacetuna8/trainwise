@@ -1,34 +1,49 @@
 import { useState, type FormEvent } from 'react'
-import { isPlausibleEmail, normalizeCode } from '../../lib/email'
+import { isPlausibleEmail, passwordProblem } from '../../lib/email'
 import { useAuth } from './context'
 
+type Mode = 'signin' | 'signup'
+
 export function SignIn() {
-  const { sendCode, verifyCode } = useAuth()
+  const { signIn, signUp } = useAuth()
+  const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [stage, setStage] = useState<'email' | 'code'>('email')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
-  async function onEmail(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!isPlausibleEmail(email)) return setError('Check the email address.')
-    setBusy(true)
     setError(null)
-    const err = await sendCode(email)
+    setNotice(null)
+    if (!isPlausibleEmail(email)) return setError('Check the email address.')
+    if (mode === 'signup') {
+      const weak = passwordProblem(password)
+      if (weak) return setError(weak)
+    } else if (!password) {
+      return setError('Enter your password.')
+    }
+
+    setBusy(true)
+    if (mode === 'signin') {
+      const err = await signIn(email, password)
+      if (err) setError(err === 'Invalid login credentials' ? 'Wrong email or password.' : err)
+    } else {
+      const res = await signUp(email, password)
+      if (res.error) setError(res.error)
+      else if (res.needsConfirmation) {
+        setNotice(`We sent a confirmation link to ${email.trim()}. Open it, then come back and sign in.`)
+        setMode('signin')
+      }
+    }
     setBusy(false)
-    if (err) setError(err)
-    else setStage('code')
   }
 
-  async function onCode(e: FormEvent) {
-    e.preventDefault()
-    if (code.length < 6) return setError('Enter the code from the email.')
-    setBusy(true)
+  const switchTo = (m: Mode) => {
+    setMode(m)
     setError(null)
-    const err = await verifyCode(email, code)
-    setBusy(false)
-    if (err) setError(err)
+    setNotice(null)
   }
 
   return (
@@ -36,42 +51,38 @@ export function SignIn() {
       <h1>Trainwise</h1>
       <p className="sub">Your personal coach. Sign in to sync your training across devices.</p>
 
-      {stage === 'email' ? (
-        <form className="card form" onSubmit={onEmail} noValidate>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-          />
-          <button className="primary" type="submit" disabled={busy}>
-            {busy ? 'Sending…' : 'Send sign-in code'}
-          </button>
-        </form>
-      ) : (
-        <form className="card form" onSubmit={onCode}>
-          <label htmlFor="code">Code sent to {email.trim()}</label>
-          <input
-            id="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            value={code}
-            onChange={(e) => setCode(normalizeCode(e.target.value))}
-            placeholder="123456"
-          />
-          <button className="primary" type="submit" disabled={busy}>
-            {busy ? 'Checking…' : 'Sign in'}
-          </button>
-          <button className="link" type="button" onClick={() => (setStage('email'), setCode(''), setError(null))}>
-            Use a different email
-          </button>
-        </form>
-      )}
+      <form className="card form" onSubmit={onSubmit} noValidate>
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+        />
+        <label htmlFor="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+        </button>
+        <button className="link" type="button" onClick={() => switchTo(mode === 'signin' ? 'signup' : 'signin')}>
+          {mode === 'signin' ? 'New here? Create an account' : 'Have an account? Sign in'}
+        </button>
+      </form>
 
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

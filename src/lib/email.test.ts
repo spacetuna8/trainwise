@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPlausibleEmail, normalizeCode } from './email'
+import { isPlausibleEmail, passwordProblem } from './email'
 
 describe('email helpers', () => {
   it('accepts normal addresses and rejects typos', () => {
@@ -9,8 +9,8 @@ describe('email helpers', () => {
     expect(isPlausibleEmail('noah example.com')).toBe(false)
   })
 
-  it('keeps only digits in a code', () => {
-    expect(normalizeCode('123 456')).toBe('123456')
-    expect(normalizeCode('12-34-56-78-90-12')).toBe('1234567890')
+  it('requires at least 8 characters for a new password', () => {
+    expect(passwordProblem('short')).toMatch(/8 characters/)
+    expect(passwordProblem('longenough')).toBeNull()
   })
 })

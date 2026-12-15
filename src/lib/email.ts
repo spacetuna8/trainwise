@@ -1,9 +1,13 @@
-/** Loose check that catches typos before we ask Supabase to send a code. */
+/** Loose check that catches typos before we call Supabase. */
 export function isPlausibleEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim())
 }
 
-/** Supabase email codes are 6 digits by default; allow 6 to 10 in case the project setting changes. */
-export function normalizeCode(value: string): string {
-  return value.replace(/\D/g, '').slice(0, 10)
+/** Supabase's default minimum is 6; we ask for 8 so accounts holding health data start reasonably strong. */
+export const MIN_PASSWORD_LENGTH = 8
+
+/** Returns a message for a too-weak password, or null when it is acceptable. */
+export function passwordProblem(value: string): string | null {
+  if (value.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`
+  return null
 }
